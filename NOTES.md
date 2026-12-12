@@ -338,3 +338,17 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] The test reports device, peak allocated VRAM, transfer/compute times, shapes and max absolute error. It uses no full-tensor GPU allocation and performs no disk writes.
 - [ ] Stage 7 is awaiting the user's execution result. This is a CUDA execution baseline, not yet a custom Triton quantized kernel.
 - [ ] Next: after Stage 7 passes, implement and validate a small Triton quantized decode/GEMM kernel against this trusted baseline before scaling up.
+
+
+## Reusable reference project — Krea 2
+
+- It is acceptable and encouraged to refer back to the user's Krea 2 repository from time to time when a proven implementation pattern, memory-saving technique, loading strategy, or optimization is relevant.
+- Krea 2 is a practical reference because its working approach has been effective for memory saving. Reuse lessons selectively, not blindly: inspect the relevant implementation and adapt it to H3's architecture, GGUF quantization, FL2VA sequence layout, and SM75 hardware.
+- Keep this H3 project standalone. Referencing Krea 2 does not mean importing its runtime or coupling the repositories.
+
+## Stage 6/7 completion and Stage 8 handoff (2026-12-13)
+
+- [x] Stage 6 independent CPU Q4_K and Q6_K decoders both match the GGUF reference exactly on the selected real tensors (max absolute error 0; RMSE 0).
+- [x] Stage 7 bounded CUDA F.linear smoke passed on NVIDIA GTX 1650. Q4_K max CPU/CUDA error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This only validates CUDA execution against CPU using reference-dequantized sample weights; it is not a custom quantized kernel.
+- [x] Stage 8 debug/08_triton_sm75_probe.py pushed. It compiles and launches a small Triton kernel on the detected CUDA device and checks numerical output.
+- [ ] Stage 8 is awaiting the user's result. After Triton SM75 compile/launch is confirmed, implement the first custom Triton Q4_K/Q6_K block decoder and compare its output against the exact CPU decoder before attempting fused quantized GEMM.
