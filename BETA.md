@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 17 — full projection scaling (256 tokens)**
+**Stage 18 — full projection scaling (512 tokens)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -30,7 +30,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 ## Current diagnostics
 - debug/06_custom_quant_decode.py — passed exact CPU parity for both quant formats.
 - debug/07_cuda_linear_smoke.py — passed; bounded CUDA baseline only.
-- Stage 7 is a bounded CUDA baseline only. Stages 9 and 10 validate custom Triton Q4_K and Q6_K block decoders exactly on bounded real-checkpoint samples. Stages 11 and 12 validate bounded Q4_K and Q6_K fused quantized GEMM respectively; 128-row slices and warmed small-batch performance now pass; 64-token scaling and the full selected Q4_K output projection pass; the complete Q6_K projection passed at 64 tokens; Stage 17 tests both selected complete projections at 256 tokens.
+- Stage 7 is a bounded CUDA baseline only. Stages 9 and 10 validate custom Triton Q4_K and Q6_K block decoders exactly on bounded real-checkpoint samples. Stages 11 and 12 validate bounded Q4_K and Q6_K fused quantized GEMM respectively; 128-row slices and warmed small-batch performance now pass; 64-token scaling and the full selected Q4_K output projection pass; the complete Q6_K projection passed at 64 tokens; Stage 17 passed for both selected complete projections at 256 tokens; Stage 18 raises the batch to 512 tokens.
 
 ## Mandatory assistant workflow rules
 - **AUTOMATICALLY PROCEED:** Analyse each supplied test result and push the next logical test without waiting for the user to say NEXT or proceed.
@@ -55,6 +55,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 14 64-token fused GEMM scaling passed: Q4_K 0.938 ms / 1.71 MiB; Q6_K 1.106 ms / 2.50 MiB.
 - 2026-12-13: Stage 15 passed: Q4_K all 256 rows at 64 tokens (1.791 ms / 2.11 MiB); Q6_K 512 rows (4.313 ms / 4.75 MiB).
 - 2026-12-13: Stage 16 complete Q6_K projection passed at 64 tokens: 5,376 output rows, 44.447 ms warmed median, 35.61 MiB peak allocation, max error 1.34e-5.
+- 2026-12-13: Stage 17 both complete selected projections passed at 256 tokens: Q4_K 8.228 ms / 6.24 MiB; Q6_K 131.567 ms / 42.40 MiB; max errors 2.62e-6 and 1.53e-5.
 
 
 ## Licensing requirement
@@ -73,6 +74,10 @@ At 64 tokens, Q4_K passed all 256 output rows (max error 2.38e-6, RMSE 4.97e-7, 
 
 All 5,376 output rows × 7,168 input features at 64 tokens passed. Max error 1.34e-5, RMSE 2.00e-6, median warmed kernel 44.447 ms, peak allocated VRAM 35.61 MiB.
 
-### Stage 17 — full projection token scaling: AWAITING TEST
+### Stage 17 — full projection token scaling: PASS
 
-`debug/17_full_projection_token_scaling.py` tests 256 tokens across all 256 rows of the selected Q4_K projection and all 5,376 rows of the selected Q6_K projection.
+At 256 tokens, Q4_K passed all 256 rows (max error 2.62e-6, RMSE 4.91e-7, 8.228 ms, 6.24 MiB). Q6_K passed all 5,376 rows (max error 1.53e-5, RMSE 2.00e-6, 131.567 ms, 42.40 MiB). Both within 2e-4 tolerance.
+
+### Stage 18 — 512-token full projection scaling: AWAITING TEST
+
+`debug/18_full_projection_512_token_scaling.py` repeats both full selected projections at 512 tokens, measuring parity, warmed execution time, and peak allocated VRAM.
