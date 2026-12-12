@@ -27,7 +27,7 @@ def _q4k_fused_gemm(RAW, X, Y, NB: tl.constexpr, K: tl.constexpr, N: tl.constexp
     acc = tl.zeros((4, 16), tl.float32)
     for bi in range(NB):
         base = ni[:, None] * (NB * 144) + bi * 144
-        d_bits = tl.load(RAW + base + 0) | (tl.load(RAW + base + 1).to(tl.uint16) << 8)
+        d_bits = tl.load(RAW + base + 0).to(tl.uint16) | (tl.load(RAW + base + 1).to(tl.uint16) << 8)
         dm_bits = tl.load(RAW + base + 2).to(tl.uint16) | (tl.load(RAW + base + 3).to(tl.uint16) << 8)
         d = tl.cast(d_bits, tl.float16, bitcast=True).to(tl.float32)
         dm = tl.cast(dm_bits, tl.float16, bitcast=True).to(tl.float32)
