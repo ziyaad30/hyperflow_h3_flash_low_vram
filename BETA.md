@@ -57,3 +57,12 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 
 ## Licensing requirement
 The reference HyperFlow H3 Flash code is licensed under Apache License 2.0. Apply that code license to this repository when the implementation is release-ready, as requested; do not add it prematurely. Preserve relevant upstream attribution and applicable notices from the reference `THIRD_PARTY_NOTICES.md` for any adapted code. Important distinction: the reference's MiniMax-H3 model weights/GGUF quantizations are separately licensed under the MiniMax H3 Community License Agreement, not Apache-2.0. Audit code, dependencies, assets, and model licenses before release.
+
+
+### Stage 14 — 64-token fused GEMM scaling: PASS
+
+Both formats passed on GTX 1650 (SM75), with 128 output rows and five warmed launches. Q4_K (`64 × 128 × 5,376`): max error 2.03e-6, RMSE 3.40e-7, 0.938 ms median, 1.71 MiB peak allocated VRAM. Q6_K (`64 × 128 × 7,168`): max error 1.05e-5, RMSE 2.06e-6, 1.106 ms median, 2.50 MiB peak. Both remain well within the 2e-4 tolerance. These timings are bounded kernel measurements, not end-to-end throughput.
+
+### Stage 15 — larger output-row coverage: AWAITING TEST
+
+`debug/15_full_output_row_gemm.py` tests 64 tokens across all 256 output rows of the selected Q4_K projection and 512 output rows of the selected Q6_K projection, with numerical parity and warmed timing.
