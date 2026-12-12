@@ -688,10 +688,10 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `4.2915344e-6`; RMSE `5.0635435e-7`; median warmed kernel `0.524163 s`; peak allocated VRAM `352.74 MiB`.
 - Passed the `2e-4` tolerance with substantial margin. This validates the complete Q4_K factorised K down projection at the same token scale as the Q6_K QKV and MLP tests.
 
-## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: INVALID INITIAL PASS; CORRECTED TEST AWAITING
+## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: PASS
 
-- The first successful run reported logical `[256, 10,752]`, max error `9.5367432e-6`, RMSE `5.7303089e-7`, median `1.033909 s`, peak VRAM `689.48 MiB`. This result is **not accepted**: Stage 44 metadata confirms the stored GGUF tensor dimensions are `[5376, 512]`, which map to logical PyTorch weight `[512, 5376]`. Matching total element/byte count did not validate the incorrect reshape or quant-block ordering.
-- Corrected `debug/43_full_q4k_q_down_16384_tokens.py` to use all 512 output rows and 5,376 input features, with expected packed size derived from that real shape. Awaiting a fresh local run; the earlier numerical result is retained only as an invalid-layout diagnostic.
+- The corrected test used the actual logical weight shape `[512, 5,376]` and passed at 16,384 tokens on GTX 1650 (SM75): max absolute error `4.7683716e-6`, RMSE `3.7173902e-7`, median warmed kernel `1.049073 s`, peak allocated VRAM `369.48 MiB`.
+- This validates the full Q4_K Q-down matrix against GGUF reference dequantization + PyTorch `F.linear` within the `2e-4` tolerance. The earlier `[256,10,752]` result remains invalid and is not counted.
 
 ## Stage 44 — inspect factorised attention tensor layouts: AWAITING TEST
 
@@ -703,3 +703,9 @@ These rules are instructions to the assistant working on this repository. They a
 
 - User-supplied GGUF metadata confirms Q down `[5376,512]` (logical `[512,5376]`, 1,548,288 packed bytes), Q up `[512,7168]`; K down `[5376,256]` (logical `[256,5376]`, 774,144 bytes), K up `[256,7168]`; V down `[5376,512]` (logical `[512,5376]`, 1,548,288 bytes), V up `[512,7168]`. All six are quant type 12 (Q4_K); no expected tensors are missing.
 - This establishes distinct Q/V rank 512 and K rank 256. The Q/V down matrices must not be tested using K's 256-row dimensions.
+
+## Stage 45 — full Q4_K factorised V-projection down matrix at 16,384 tokens: AWAITING TEST
+
+- Added `debug/45_full_q4k_v_down_16384_tokens.py` for `blocks.10.attn.v_proj.down.weight`, logical shape `[512, 5,376]`, confirmed by Stage 44 GGUF metadata.
+- Five warmed repeats, full 512 output rows, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON.
+- This checks V-down independently; Q/V rank 512 and K rank 256 must remain distinct in the loader and kernel metadata.
