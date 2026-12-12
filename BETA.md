@@ -57,6 +57,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 16 complete Q6_K projection passed at 64 tokens: 5,376 output rows, 44.447 ms warmed median, 35.61 MiB peak allocation, max error 1.34e-5.
 - 2026-12-13: Stage 17 both complete selected projections passed at 256 tokens: Q4_K 8.228 ms / 6.24 MiB; Q6_K 131.567 ms / 42.40 MiB; max errors 2.62e-6 and 1.53e-5.
 - 2026-12-13: Stage 18 both complete selected projections passed at 512 tokens: Q4_K 16.520 ms / 11.74 MiB; Q6_K 262.931 ms / 54.65 MiB; max errors 3.81e-6 and 2.10e-5.
+- 2026-12-13: Stage 19 both complete selected projections passed at 1,024 tokens: Q4_K 32.927 ms / 23.74 MiB; Q6_K 530.874 ms / 80.15 MiB; max errors 3.81e-6 and 2.29e-5.
 
 
 ## Licensing requirement
@@ -83,6 +84,10 @@ At 256 tokens, Q4_K passed all 256 rows (max error 2.62e-6, RMSE 4.91e-7, 8.228 
 
 At 512 tokens, Q4_K passed all 256 rows (max error 3.81e-6, RMSE 5.08e-7, 16.520 ms, 11.74 MiB). Q6_K passed all 5,376 rows (max error 2.10e-5, RMSE 2.11e-6, 262.931 ms, 54.65 MiB). Both within 2e-4 tolerance. Doubling the batch from 256 to 512 tokens approximately doubled execution time for both formats.
 
-### Stage 19 — 1,024-token full projection scaling: AWAITING TEST
+### Stage 19 — 1,024-token full projection scaling: PASS
 
-`debug/19_full_projection_1024_token_scaling.py` repeats both complete selected projections at 1,024 tokens, measuring parity, warmed execution time, and peak allocated VRAM.
+At 1,024 tokens, Q4_K passed all 256 rows (max error 3.81e-6, RMSE 5.07e-7, 32.927 ms, 23.74 MiB). Q6_K passed all 5,376 rows (max error 2.29e-5, RMSE 2.11e-6, 530.874 ms, 80.15 MiB). Both within 2e-4 tolerance; doubling from 512 tokens approximately doubled execution time.
+
+### Stage 20 — full Q6_K QKV projection: AWAITING TEST
+
+`debug/20_full_q6k_qkv_projection.py` validates the complete Q6_K QKV projection `[5376, 21504]` at 16 tokens, extending full-projection coverage to a 21,504-feature input.
