@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 43: complete Q4_K factorised Q-projection down matrix at 16,384 tokens."""
+"""Stage 43 (corrected): complete Q4_K factorised Q-projection down matrix at 16,384 tokens, using GGUF logical shape [512,5376]."""
 from __future__ import annotations
 import json, time, statistics
 from pathlib import Path
@@ -13,8 +13,8 @@ from gguf.quants import dequantize
 
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TOKEN_ROWS = 16384
-Q4_OUT_ROWS = 256
-Q4_IN_FEATURES = 10752  # GGUF payload: 256 rows × 42 Q4_K blocks × 144 bytes
+Q4_OUT_ROWS = 512
+Q4_IN_FEATURES = 5376  # GGUF tensor dimensions [5376, 512] => logical [512, 5376]
 REPEATS = 5
 
 @triton.jit
@@ -89,7 +89,7 @@ def main():
         q_raw_bytes = int(np.asarray(q_tensor.data).size)
         expected_bytes = Q4_OUT_ROWS * (Q4_IN_FEATURES // 256) * 144
         if q_raw_bytes != expected_bytes:
-            raise ValueError(f"Q-projection payload mismatch: actual={q_raw_bytes}, expected={expected_bytes}")
+            raise ValueError(f"Q-projection payload mismatch for logical [512,5376]: actual={q_raw_bytes}, expected={expected_bytes}")
         q4 = run_case(reader,"blocks.10.attn.q_proj.down.weight",Q4_OUT_ROWS,Q4_IN_FEATURES,144,_q4k_gemm,"Q4_K",Q4_OUT_ROWS)
         ok = q4["pass"]
         emit({"status":"ok" if ok else "mismatch","device":torch.cuda.get_device_name(0),
