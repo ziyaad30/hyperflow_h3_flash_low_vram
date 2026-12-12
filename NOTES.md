@@ -351,8 +351,8 @@ These rules are instructions to the assistant working on this repository. They a
 
 - [x] Stage 6 independent CPU Q4_K and Q6_K decoders both match the GGUF reference exactly on the selected real tensors (max absolute error 0; RMSE 0).
 - [x] Stage 7 bounded CUDA F.linear smoke passed on NVIDIA GTX 1650. Q4_K max CPU/CUDA error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This only validates CUDA execution against CPU using reference-dequantized sample weights; it is not a custom quantized kernel.
-- [x] Stage 8 debug/08_triton_sm75_probe.py pushed. It compiles and launches a small Triton kernel on the detected CUDA device and checks numerical output.
-- [ ] Stage 8 is awaiting the user's result. After Triton SM75 compile/launch is confirmed, implement the first custom Triton Q4_K/Q6_K block decoder and compare its output against the exact CPU decoder before attempting fused quantized GEMM.
+- [x] Stage 8 Triton SM75 compile/launch passed: 4096 elements, max absolute error 0.0.
+- [ ] Stage 9 real-checkpoint Triton Q4_K block decoder parity is pushed and awaiting the user's result.
 
 
 ## Stage 8 completion (2026-12-13)
@@ -360,3 +360,10 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Triton 3.2.0 compiles and launches successfully on NVIDIA GTX 1650, compute capability 7.5 (SM75).
 - Numerical probe: 4096 elements; max absolute error 0.0.
 - Next: implement a small real-checkpoint Triton quantized decode/linear primitive and compare against the now-exact CPU decoder/reference path. Do not jump to full-tensor or full-model GPU loading.
+
+
+## Stage 9 handoff (2026-12-13)
+
+- Added `debug/09_triton_q4k_decode.py`: decodes 32 real Q4_K blocks (8,192 weights) directly in a Triton kernel on SM75 and compares every output against the installed GGUF reference decoder.
+- The test is deliberately bounded; it does not load a full tensor/model into VRAM. It reports max error, RMSE, kernel time and peak allocated VRAM in compact JSON.
+- Stage 9 is awaiting user execution. Do not claim the custom Q4_K Triton decoder is validated until the supplied result passes. Q6_K Triton decode follows after Q4_K parity is established.
