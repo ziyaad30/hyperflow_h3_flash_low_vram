@@ -182,3 +182,15 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 - Pushed `debug/37_full_q6k_mlp_fc1_8192_tokens.py`.
 - Extends the complete `blocks.0.mlp.fc1.weight` [5,376, 28,672] projection to 8,192 tokens.
 - Five warmed repeats; tolerance 2e-4; compact one-line JSON output.
+
+
+## Stage 37 — full Q6_K MLP fc1 at 8,192 tokens: PASS
+
+- Complete Q6_K `fc1` [5,376, 28,672] passed at 8,192 tokens on GTX 1650 (SM75).
+- Max absolute error 1.0681152e-4; RMSE 8.6972477e-6; median warmed kernel 17.266035 s; peak allocated VRAM 1,184.59 MiB.
+- Runtime doubled from 4,096 tokens (17.266 s); peak allocation rose by 532.00 MiB. Within 2e-4 tolerance.
+
+## Stage 38 — full Q6_K MLP fc2 at 8,192 tokens: AWAITING TEST
+
+- Added `debug/38_full_mlp_fc2_8192_tokens.py` to validate the complete `fc2` [14,336, 5,376] projection at 8,192 tokens.
+- Five warmed repeats, GGUF dequantization + PyTorch reference, 2e-4 tolerance, compact one-line JSON output.
