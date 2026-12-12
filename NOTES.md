@@ -10,6 +10,10 @@ Build a standalone, low-VRAM implementation of the actual HyperFlow H3 Flash **F
 - Update `NOTES.md` and `BETA.md` as discoveries and test results arrive.
 - Never claim a local test passed unless the user ran it and supplied the result.
 
+## Local model paths
+- FL2VA HyperFlow H3 Flash GGUF: `C:\\Users\\User\\PycharmProjects\\pythonProject\\models\\diffusion_models\\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf`.
+- This is the user's canonical local checkpoint path. Debug scripts should use it as their default; do not require command-line path arguments for normal use. Only ask for another path if this location changes.
+
 ## Target hardware / environment
 - NVIDIA GeForce GTX 1650, 4 GB VRAM (Turing, SM75).
 - Windows, 16 GB system RAM.
@@ -191,9 +195,9 @@ Primary reference inspected:
 
 - Repository: `ziyaad30/hyperflow_h3_flash_low_vram`, default branch `main`.
 - Initial docs and `debug/00_environment_check.py` have been pushed.
-- User is downloading the selected FL2VA Q4_K_M GGUF. The first environment test does not require the model file.
-- Next user action: pull the repository, activate `wan_312_triton32`, run `python debug/00_environment_check.py`, and paste its compact JSON output.
-- Next assistant action after receiving output: record the verified environment, then push the GGUF metadata/tensor inventory diagnostic. Do not skip ahead to transformer implementation.
+- The selected FL2VA Q4_K_M GGUF is stored at the canonical local path recorded above.
+- Environment diagnostic has passed; Stage 0 is complete.
+- Stage 1 is waiting for the GGUF download to finish, then the inspector can be run from the user's IDE or repository workflow without supplying a path argument.
 
 
 ## Stage 0 result — local environment diagnostic
@@ -207,5 +211,5 @@ Primary reference inspected:
 
 - `debug/01_gguf_inspect.py` is a read-only GGUF inventory script. It reports selected metadata, tensor count, quantization-type counts, detected layer indices, factorised tensor names, endpoint tensor names and a focused tensor sample.
 - It uses the `gguf` reader in read-only mode and does not move weights to CUDA or write diagnostic files.
-- Run after the download completes: `python debug/01_gguf_inspect.py` (or pass the full GGUF path).
+- The inspector defaults to the canonical local checkpoint path recorded in **Local model paths**; no path argument should be needed.
 - `--all-tensors` is available for a complete tensor manifest; use only if needed because output will be large.
