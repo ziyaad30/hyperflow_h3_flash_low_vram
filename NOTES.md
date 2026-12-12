@@ -375,3 +375,20 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Triton Q4_K block decoder exactly matches the installed GGUF reference on 32 real blocks (8,192 values); max absolute error 0 and RMSE 0. Peak allocated VRAM was 0.13 MiB.
 - Added `debug/10_triton_q6k_decode.py`: decodes 32 real Q6_K blocks (8,192 values) in Triton and compares element-for-element against `gguf.quants.dequantize`.
 - [ ] Stage 10 is awaiting the user's result. Only after Q6_K parity passes should work proceed to fused Q4_K/Q6_K quantized GEMM.
+
+
+## Stage 10 result and Stage 11 handoff (2026-12-13)
+
+- [x] Triton Q6_K decoder exactly matches the installed GGUF reference on 32 real blocks (8,192 values): max absolute error 0, RMSE 0, peak allocated VRAM 0.13 MiB. Kernel time: 0.25024 s.
+- [x] Together with Stage 9, both real-checkpoint Q4_K and Q6_K Triton block decoders now have exact parity on SM75.
+- [ ] Stage 11: implement a bounded fused Q4_K quantized GEMM prototype, compare against dequantize-then-PyTorch linear, then extend to Q6_K only after Q4_K correctness is established.
+- Decoder parity does not yet validate GEMM, transformer execution, or end-to-end generation.
+
+## Licensing requirement — mandatory before release/distribution
+
+- The code license used by the reference repository `https://github.com/Video-Rebirth/hyperflow-h3-flash` is **Apache License 2.0**. When this project is ready for its first distributable/release-ready implementation, add the Apache-2.0 `LICENSE` to this repository and apply the corresponding file-level notices to original project code.
+- Do not add or claim the license has been applied prematurely. The user explicitly requested that we use the reference project's license when the project is ready.
+- Review and preserve applicable attribution from the reference project's `THIRD_PARTY_NOTICES.md` whenever code is derived or adapted. In particular, the reference identifies portions derived from Hugging Face Diffusers and includes their copyright/license notices. Keep a project `THIRD_PARTY_NOTICES.md` if any such derived portions are used; do not copy unrelated notices.
+- Apache-2.0 applies to the reference repository's code, **not automatically to model weights**. The reference project's notices state that MiniMax-H3 FL2VA/REF2VA weights and GGUF quantizations are distributed separately under the MiniMax H3 Community License Agreement. Treat model weights and checkpoints under their own applicable license; never describe them as Apache-2.0.
+- Keep the standalone engine's own original implementation and any third-party-derived portions clearly distinguished. Before release, audit source provenance, copyright notices, dependencies, bundled assets, and model/adapter licenses.
+- Reference license sources: https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/LICENSE and https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/THIRD_PARTY_NOTICES.md.
