@@ -667,3 +667,16 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error 3.0517578e-5; RMSE 3.0644717e-6; median warmed kernel 17.412023 s; peak allocated VRAM 1,292.29 MiB.
 - Compared with Stage 38 at 8,192 tokens, runtime scaled 2.02× and peak allocation increased 616.00 MiB. This completes full MLP `fc1` and `fc2` parity at 16,384 tokens.
 - Stage 41 extends the complete Q6_K attention QKV projection [5,376, 21,504] from 16 to 16,384 tokens to validate the next major transformer projection at the same sequence scale.
+
+
+## Stage 41 — full Q6_K attention QKV at 16,384 tokens: PASS
+
+- Complete Q6_K `blocks.0.attn.qkv_proj.weight` [5,376, 21,504] passed on GTX 1650 (SM75) at 16,384 tokens.
+- Max absolute error `8.39233398e-5`; RMSE `4.48572746e-6`; median warmed kernel `26.144504 s`; peak allocated VRAM `1,770.44 MiB`.
+- Passed the `2e-4` parity tolerance. Together with Stages 39 and 40, the complete QKV, MLP fc1 and MLP fc2 projections have now all passed at 16,384 tokens.
+
+## Stage 42 — full Q4_K factorised K-projection down matrix at 16,384 tokens: AWAITING TEST
+
+- Added `debug/42_full_q4k_k_down_16384_tokens.py` to validate `blocks.10.attn.k_proj.down.weight`, logical shape [256, 5,376], at 16,384 tokens.
+- This extends the real-checkpoint Q4_K factorised projection test from Stage 17 to the same large token count used by the Q6_K tests.
+- Five warmed repeats; GGUF reference dequantization + PyTorch `F.linear`; `2e-4` tolerance; compact one-line JSON output.
