@@ -399,3 +399,10 @@ These rules are instructions to the assistant working on this repository. They a
 - Added `debug/11_triton_q4k_fused_gemm.py` to fuse Q4_K block decoding directly into a small Triton matrix multiplication using 16 real output rows, 5,376 input features, and 4 input tokens.
 - The result is compared against `gguf.quants.dequantize` followed by PyTorch `F.linear`; output tolerance is 2e-4. The test reports max error, RMSE, kernel time, and peak allocated VRAM.
 - [ ] Stage 11 is pushed and awaiting the user's result. This is a correctness prototype, not yet a performance claim or production GEMM.
+
+
+## Stage 11 compiler diagnostic follow-up (2026-12-13)
+
+- First Stage 11 run reached Triton compilation but failed with `CompilationError`. The emitted message was truncated from the beginning of Triton's echoed source, so it did not include the actionable compiler diagnostic.
+- Updated `debug/11_triton_q4k_fused_gemm.py` to emit the tail of the compiler exception (320 characters), preserving the actual diagnostic while keeping output compact.
+- [ ] Stage 11 remains unresolved. Do not treat the fused GEMM as validated until the compiler issue is corrected and numerical parity passes.
