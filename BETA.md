@@ -62,6 +62,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 21 complete Q6_K MLP fc1 `[5376, 28672]` passed at 4 tokens: 11.183 ms, 121.11 MiB peak, max error 6.10e-5.
 - 2026-12-13: Stage 22 complete Q6_K MLP fc2 `[14336, 5376]` passed at 4 tokens: 5.636 ms, 60.59 MiB peak, max error 1.91e-5.
 - 2026-12-13: Stage 23 complete Q6_K MLP fc1 `[5376, 28672]` passed at 16 tokens: 44.324 ms, 122.66 MiB peak, max error 5.34e-5.
+- 2026-12-13: Stage 24 complete Q6_K MLP fc2 `[14336, 5376]` passed at 16 tokens: 22.286 ms, 61.50 MiB peak, max error 2.29e-5.
 
 
 ## Licensing requirement
@@ -108,6 +109,10 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 The complete Q6_K `blocks.0.mlp.fc1.weight` projection `[5,376, 28,672]` passed at 16 tokens. Max error 5.34e-5, RMSE 7.66e-6, median warmed kernel 44.324 ms, peak allocated VRAM 122.66 MiB. Compared with 4 tokens, runtime scaled approximately 3.96× while peak allocation remained nearly unchanged. Passed the 2e-4 tolerance.
 
-### Stage 24 — full MLP fc2 projection at 16 tokens: AWAITING TEST
+### Stage 24 — full MLP fc2 projection at 16 tokens: PASS
 
-`debug/24_full_mlp_fc2_16_tokens.py` validates the complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` at 16 tokens.
+The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed at 16 tokens. Max error 2.29e-5, RMSE 3.07e-6, median warmed kernel 22.286 ms, peak allocated VRAM 61.50 MiB. Runtime scaled approximately 3.95× from 4 to 16 tokens while peak allocation remained nearly unchanged. Passed the 2e-4 tolerance.
+
+### Stage 25 — full MLP fc1 projection at 64 tokens: AWAITING TEST
+
+`debug/25_full_q6k_mlp_fc1_64_tokens.py` validates the complete Q6_K `blocks.0.mlp.fc1.weight` projection `[5,376, 28,672]` at 64 tokens.
