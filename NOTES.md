@@ -221,3 +221,12 @@ Primary reference inspected:
 - It uses the `gguf` reader in read-only mode and does not move weights to CUDA or write diagnostic files.
 - The inspector defaults to the canonical local checkpoint path recorded in **Local model paths**; no path argument should be needed.
 - `--all-tensors` is available for a complete tensor manifest; use only if needed because output will be large.
+
+
+## Diagnostic output and execution rules (mandatory)
+
+- Never ask the user to run or type command-line commands. Do not provide terminal commands as the next step; use the repository/IDE workflow and make scripts self-running with saved configuration.
+- Diagnostic scripts must print only compact, paste-friendly output. Default output must be a single-line JSON object, with concise summaries and strictly bounded samples (normally no more than 10–12 records). Never pretty-print large JSON, full tensor manifests, long tracebacks, or verbose logs by default.
+- Do not add an option that encourages huge output (such as an all-tensors dump) to routine diagnostics. If deeper inspection is needed, summarize it in bounded chunks or write a user-requested report file rather than flooding stdout.
+- Keep errors concise: status, stage, exception type, and a short message only. Never dump full tracebacks unless specifically requested.
+- These rules apply to every diagnostic and test script in this project, not only the GGUF inspector.
