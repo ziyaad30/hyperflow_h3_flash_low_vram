@@ -406,3 +406,5 @@ These rules are instructions to the assistant working on this repository. They a
 - First Stage 11 run reached Triton compilation but failed with `CompilationError`. The emitted message was truncated from the beginning of Triton's echoed source, so it did not include the actionable compiler diagnostic.
 - Updated `debug/11_triton_q4k_fused_gemm.py` to emit the tail of the compiler exception (320 characters), preserving the actual diagnostic while keeping output compact.
 - [ ] Stage 11 remains unresolved. Do not treat the fused GEMM as validated until the compiler issue is corrected and numerical parity passes.
+
+- Follow-up diagnosis: Triton rejected the original 3D broadcast/reduction (`[4,1,256] * [1,16,256]`) with `Cannot make_shape_compatible` (dimension mismatch 16 vs 256). Reworked the kernel to process one output row per program, multiply a `[4,256]` token tile by one `[256]` decoded weight vector, and reduce across the feature axis. This is a compiler-shape workaround, not yet a correctness or speed pass; rerun Stage 11.
