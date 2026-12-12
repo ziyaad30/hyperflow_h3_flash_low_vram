@@ -271,3 +271,11 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 45 — factorised V-projection down GEMM: AWAITING TEST
 
 - Added `debug/45_full_q4k_v_down_16384_tokens.py` to test V-down logical shape `[512,5376]` at 16,384 tokens. Five warmed repeats; GGUF reference parity; `2e-4` tolerance.
+
+### Stage 45 — factorised V-projection down GEMM: PASS
+
+- V-down logical shape `[512,5376]` passed at 16,384 tokens: max abs error `7.6293945e-6`, RMSE `6.8402011e-7`, median `1.048097 s`, peak VRAM `369.48 MiB`. Q/K/V down projections are now all validated at their actual rank dimensions.
+
+### Stage 46 — factorised Q-projection up GEMM: AWAITING TEST
+
+- Next test `blocks.10.attn.q_proj.up.weight`, logical shape `[7168,512]`, at 16,384 tokens against GGUF reference dequantization and PyTorch `F.linear`.
