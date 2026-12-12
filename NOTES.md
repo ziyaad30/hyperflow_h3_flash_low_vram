@@ -427,3 +427,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Measured kernel time `0.311581 s`; peak allocated VRAM `0.20 MiB`. This first-call measurement includes compilation and is not a steady-state performance benchmark.
 - Together with Stage 11, both Q4_K and Q6_K fused decode+GEMM prototypes now pass bounded real-checkpoint parity on SM75. These tests validate only 16 output rows and 4 tokens, not full projection throughput or full-model behavior.
 - Added `debug/13_expanded_fused_gemm.py`: tests 128 output rows for both quant formats, retains 4 input tokens, verifies against GGUF/PyTorch references, and reports median warmed kernel time over five launches plus peak allocated VRAM. Stage 13 is awaiting user execution.
+
+
+## Stage 13 result and Stage 14 handoff (2026-12-13)
+
+- [x] Stage 13 expanded both fused GEMM kernels to 128 output rows on GTX 1650 (SM75), with 4 input tokens and 5 warmed launches.
+- Q4_K (`4 × 128 × 5,376`): max absolute error `1.1026859e-6`, RMSE `3.2420158e-7`, median warmed launch `0.000095 s`, peak allocated VRAM `0.45 MiB`.
+- Q6_K (`4 × 128 × 7,168`): max absolute error `9.5367432e-6`, RMSE `2.1265080e-6`, median warmed launch `0.000130 s`, peak allocated VRAM `0.83 MiB`.
+- Both passed the `2e-4` maximum-error threshold. These are warmed launch measurements for this small token batch and 128-row slice, not end-to-end model timings.
+- Added `debug/14_fused_gemm_token_scaling.py`, expanding the activation batch to 64 tokens while retaining 128 output rows, to test whether the per-output-row/per-four-token launch strategy scales cleanly. Stage 14 is awaiting user execution.
