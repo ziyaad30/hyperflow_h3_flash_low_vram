@@ -14,6 +14,7 @@ from gguf.quants import dequantize
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TOKEN_ROWS = 16384
 Q4_OUT_ROWS = 256
+Q4_IN_FEATURES = 10752  # GGUF payload: 256 rows × 42 Q4_K blocks × 144 bytes
 REPEATS = 5
 
 @triton.jit
@@ -84,7 +85,12 @@ def main():
     try:
         reader = GGUFReader(str(GGUF_PATH), mode="r")
         torch.cuda.reset_peak_memory_stats()
-        q4 = run_case(reader,"blocks.10.attn.q_proj.down.weight",256,5376,144,_q4k_gemm,"Q4_K",Q4_OUT_ROWS)
+        q_tensor = next(t for t in reader.tensors if str(t.name) == "blocks.10.attn.q_proj.down.weight")
+        q_raw_bytes = int(np.asarray(q_tensor.data).size)
+        expected_bytes = Q4_OUT_ROWS * (Q4_IN_FEATURES // 256) * 144
+        if q_raw_bytes != expected_bytes:
+            raise ValueError(f"Q-projection payload mismatch: actual={q_raw_bytes}, expected={expected_bytes}")
+        q4 = run_case(reader,"blocks.10.attn.q_proj.down.weight",Q4_OUT_ROWS,Q4_IN_FEATURES,144,_q4k_gemm,"Q4_K",Q4_OUT_ROWS)
         ok = q4["pass"]
         emit({"status":"ok" if ok else "mismatch","device":torch.cuda.get_device_name(0),
               "compute_capability":list(torch.cuda.get_device_capability(0)),"repeats":REPEATS,
