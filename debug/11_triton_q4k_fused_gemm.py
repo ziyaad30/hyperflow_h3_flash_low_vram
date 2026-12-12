@@ -19,29 +19,29 @@ OUT_ROWS = 16
 @triton.jit
 def _q4k_fused_gemm(RAW, X, Y, NB: tl.constexpr, K: tl.constexpr, N: tl.constexpr, M: tl.constexpr):
     mi = tl.program_id(0) * 4 + tl.arange(0, 4)
-    ni = tl.program_id(1) * 16 + tl.arange(0, 16)
+    ni = tl.program_id(1)
     kk = tl.arange(0, 256)
     group = kk // 64
     within = kk % 64
     j = group * 2 + (within >= 32).to(tl.int32)
-    acc = tl.zeros((4, 16), tl.float32)
+    acc = tl.zeros((4,), tl.float32)
     for bi in range(NB):
-        base = ni[:, None] * (NB * 144) + bi * 144
+        base = ni * (NB * 144) + bi * 144
         d_bits = tl.load(RAW + base + 0).to(tl.uint16) | (tl.load(RAW + base + 1).to(tl.uint16) << 8)
         dm_bits = tl.load(RAW + base + 2).to(tl.uint16) | (tl.load(RAW + base + 3).to(tl.uint16) << 8)
         d = tl.cast(d_bits, tl.float16, bitcast=True).to(tl.float32)
         dm = tl.cast(dm_bits, tl.float16, bitcast=True).to(tl.float32)
-        sj = tl.load(RAW + base + 4 + j[None, :])
-        sj4 = tl.load(RAW + base + 4 + j[None, :] + 4)
-        sjm4 = tl.load(RAW + base + 4 + j[None, :] - 4, j[None, :] >= 4, 0)
-        ds = tl.where(j[None, :] < 4, sj & 63, (sj4 & 15) | ((sjm4 >> 6) << 4))
-        ms = tl.where(j[None, :] < 4, sj4 & 63, (sj4 >> 4) | ((sj[None, :] >> 6) << 4))
-        qb = tl.load(RAW + base + 16 + group[None, :] * 32 + (within[None, :] % 32))
-        q = tl.where(within[None, :] < 32, qb & 15, qb >> 4)
+        sj = tl.load(RAW + base + 4 + j)
+        sj4 = tl.load(RAW + base + 4 + j + 4)
+        sjm4 = tl.load(RAW + base + 4 + j - 4, j >= 4, 0)
+        ds = tl.where(j < 4, sj & 63, (sj4 & 15) | ((sjm4 >> 6) << 4))
+        ms = tl.where(j < 4, sj4 & 63, (sj4 >> 4) | ((sj >> 6) << 4))
+        qb = tl.load(RAW + base + 16 + group * 32 + (within % 32))
+        q = tl.where(within < 32, qb & 15, qb >> 4)
         w = d * ds.to(tl.float32) * q.to(tl.float32) - dm * ms.to(tl.float32)
         xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
-        acc += tl.sum(xv[:, None, :] * w[None, :, :], axis=2)
-    tl.store(Y + mi[:, None] * N + ni[None, :], acc, (mi[:, None] < M) & (ni[None, :] < N))
+        acc += tl.sum(xv * w[None, :], axis=1)
+    tl.store(Y + mi * N + ni, acc, mi < M)
 
 def emit(v):
     print(json.dumps(v, separators=(",", ":"), ensure_ascii=False))
@@ -65,7 +65,7 @@ def main():
         y_gpu = torch.empty((TOKEN_ROWS, OUT_ROWS), device="cuda", dtype=torch.float32)
         torch.cuda.reset_peak_memory_stats()
         start = time.perf_counter()
-        _q4k_fused_gemm[(1, 1)](raw_gpu, x_gpu, y_gpu, nb, k_size, OUT_ROWS, TOKEN_ROWS, num_warps=4)
+        _q4k_fused_gemm[(1, OUT_ROWS)](raw_gpu, x_gpu, y_gpu, nb, k_size, OUT_ROWS, TOKEN_ROWS, num_warps=4)
         torch.cuda.synchronize()
         elapsed = time.perf_counter() - start
         err = (y_gpu.cpu() - expected).abs()
