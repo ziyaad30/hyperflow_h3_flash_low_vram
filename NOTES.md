@@ -445,3 +445,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Q6_K (`64 × 128 × 7,168`): max absolute error `1.0490417e-5`, RMSE `2.0587004e-6`, median warmed launch `0.001106 s`, peak allocated VRAM `2.50 MiB`.
 - Both passed the `2e-4` maximum-error threshold. From 4 to 64 tokens, warmed launch time rose about 9.9× for Q4_K and 8.5× for Q6_K, while peak allocated VRAM remained below 3 MiB. These are bounded prototype timings, not full-model throughput.
 - Added `debug/15_full_output_row_gemm.py`: 64 tokens, all 256 output rows for the selected Q4_K projection, and 512 output rows for the selected Q6_K projection. Stage 15 is awaiting user execution.
+
+
+## Stage 15 result and Stage 16 handoff (2026-12-13)
+
+- [x] Stage 15 passed on GTX 1650 (SM75) at 64 tokens for both tested projections.
+- Q4_K selected projection, all 256 output rows (`64 × 256 × 5,376`): max absolute error `2.3841858e-6`, RMSE `4.9715385e-7`, median warmed launch `0.001791 s`, peak allocated VRAM `2.11 MiB`.
+- Q6_K selected projection, 512 output rows (`64 × 512 × 7,168`): max absolute error `1.3351440e-5`, RMSE `2.2280540e-6`, median warmed launch `0.004313 s`, peak allocated VRAM `4.75 MiB`.
+- Both passed the `2e-4` maximum-error threshold. This confirms full output-row coverage for the selected Q4_K factor projection and a larger Q6_K slice; it does not yet validate the complete 5,376-row Q6_K projection.
+- Added `debug/16_full_q6k_projection_gemm.py` to test all 5,376 Q6_K output rows at 64 tokens against GGUF dequantization + PyTorch `F.linear`, with five warmed launches. Stage 16 is awaiting user execution.
