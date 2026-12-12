@@ -245,3 +245,20 @@ These rules are instructions to the assistant working on this repository. They a
 8. **KEEP DOCUMENTATION CURRENT:** Update NOTES.md and BETA.md as appropriate when findings, stage status, constraints, or next steps change. Do not overwrite existing project notes; append or carefully integrate updates.
 9. **USER OUTPUT LIMIT:** Assume the user cannot paste large outputs into chat. Design all tests around compact summaries and ask for only the smallest necessary output.
 10. **AUTOMATIC NEXT ACTION:** At the end of each completed test stage, state the next stage and push its test/script without waiting for another user prompt. Only stop when an essential user-side action or missing input genuinely blocks progress.
+## Stage 1 — actual GGUF inventory result (2026-12-13)
+
+- [x] GGUF opened successfully in read-only mode: 8.43 GiB, 647 tensors.
+- [x] Tensor types: BF16 296, F32 19, Q4_K 247, Q6_K 85.
+- [x] 47 transformer blocks detected, indices 0–46.
+- [x] Confirmed QKV [5376, 21504], MLP FC1 [5376, 28672], MLP FC2 [14336, 5376].
+- [x] AdaLN projection tensors include [16, 96768] weights and [96768] bias.
+- [x] Factorised MLP tensors are present; observed examples include FC1 down [5376,1792], up [1792,28672], and FC2 down [14336,2560], up [2560,5376].
+- [ ] Inspector metadata result was empty; this is an inspector key-filter issue or an unexpected metadata layout, not proof that the GGUF has no metadata.
+- [ ] No tensor payload values have been decoded or numerically validated yet.
+
+## Stage 2 — GGUF layout diagnostic
+
+- `debug/02_gguf_layout.py` is pushed. It uses the canonical GGUF path automatically and emits one compact JSON line.
+- It inventories actual metadata key names, top-level tensor roots, block tensor families, quantization counts by block family, and a maximum of 10 factorised tensor examples.
+- It performs no GPU loading and writes no diagnostic files.
+- Next: analyse Stage 2 output, then build a bounded CPU reference test for the GGUF Q4_K/Q6_K block decoding actually present in this checkpoint.
