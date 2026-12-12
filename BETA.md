@@ -1,13 +1,13 @@
 # Beta Status
 
 ## Current stage
-**Stage 9 — first real-checkpoint Triton quantized primitive**
+**Stage 10 — real-checkpoint Triton Q6_K decoder parity**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
 - Bounded CUDA linear smoke passed on the GTX 1650. Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This used reference-dequantized sample weights and PyTorch CUDA F.linear; it is not a custom quantized kernel.
 
-Stage 8 passed: Triton 3.2.0 compiled and launched on the GTX 1650 (SM75); 4096 elements, max absolute error 0.0. Stage 9 is the next validation step: a bounded real-checkpoint Triton quantized primitive, compared against the exact CPU/reference path.
+Stage 8 passed: Triton 3.2.0 compiled and launched on the GTX 1650 (SM75); 4096 elements, max absolute error 0.0. Stage 9 passed: the Triton Q4_K decoder exactly matched the GGUF reference on 32 real blocks (8,192 values), max error 0 and RMSE 0, using 0.13 MiB peak allocated VRAM. Stage 10 tests Q6_K parity on 32 real blocks.
 
 ## Reusable Krea 2 reference
 Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to this exact repository periodically for proven memory-saving, loading, and optimization patterns. Adapt relevant lessons to H3 rather than copying blindly; this project remains standalone and must not acquire a runtime dependency on Krea 2.
@@ -30,7 +30,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 ## Current diagnostics
 - debug/06_custom_quant_decode.py — passed exact CPU parity for both quant formats.
 - debug/07_cuda_linear_smoke.py — passed; bounded CUDA baseline only.
-- Stage 7 is a bounded CUDA baseline only. Do not claim a custom Triton quantized kernel is implemented or validated yet.
+- Stage 7 is a bounded CUDA baseline only. Stage 9 validates a custom Triton Q4_K decoder only; Q6_K and fused quantized GEMM remain unvalidated.
 
 ## Mandatory assistant workflow rules
 - **AUTOMATICALLY PROCEED:** Analyse each supplied test result and push the next logical test without waiting for the user to say NEXT or proceed.
@@ -47,3 +47,5 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 6 Q4_K and Q6_K independent decoder parity passed exactly.
 - 2026-12-13: Stage 7 bounded CUDA linear smoke passed on GTX 1650 (Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB).
 - 2026-12-13: Stage 8 Triton SM75 compile/launch probe passed on GTX 1650; 4096 elements, max absolute error 0.0.
+- 2026-12-13: Stage 9 Triton Q4_K decoder parity passed exactly on 32 real blocks; 8,192 values, max error 0, RMSE 0, peak allocated VRAM 0.13 MiB.
+- 2026-12-13: Stage 10 Triton Q6_K decoder test pushed; awaiting user result.
