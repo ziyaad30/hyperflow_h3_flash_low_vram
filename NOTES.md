@@ -342,7 +342,8 @@ These rules are instructions to the assistant working on this repository. They a
 
 ## Reusable reference project — Krea 2
 
-- It is acceptable and encouraged to refer back to the user's Krea 2 repository from time to time when a proven implementation pattern, memory-saving technique, loading strategy, or optimization is relevant.
+- Canonical reference repository: https://github.com/ziyaad30/Krea-2-LowVRAM
+- It is acceptable and encouraged to refer back to this exact repository from time to time when a proven implementation pattern, memory-saving technique, loading strategy, or optimization is relevant.
 - Krea 2 is a practical reference because its working approach has been effective for memory saving. Reuse lessons selectively, not blindly: inspect the relevant implementation and adapt it to H3's architecture, GGUF quantization, FL2VA sequence layout, and SM75 hardware.
 - Keep this H3 project standalone. Referencing Krea 2 does not mean importing its runtime or coupling the repositories.
 
@@ -352,3 +353,10 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Stage 7 bounded CUDA F.linear smoke passed on NVIDIA GTX 1650. Q4_K max CPU/CUDA error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This only validates CUDA execution against CPU using reference-dequantized sample weights; it is not a custom quantized kernel.
 - [x] Stage 8 debug/08_triton_sm75_probe.py pushed. It compiles and launches a small Triton kernel on the detected CUDA device and checks numerical output.
 - [ ] Stage 8 is awaiting the user's result. After Triton SM75 compile/launch is confirmed, implement the first custom Triton Q4_K/Q6_K block decoder and compare its output against the exact CPU decoder before attempting fused quantized GEMM.
+
+
+## Stage 8 completion (2026-12-13)
+
+- [x] Triton 3.2.0 compiles and launches successfully on NVIDIA GTX 1650, compute capability 7.5 (SM75).
+- Numerical probe: 4096 elements; max absolute error 0.0.
+- Next: implement a small real-checkpoint Triton quantized decode/linear primitive and compare against the now-exact CPU decoder/reference path. Do not jump to full-tensor or full-model GPU loading.
