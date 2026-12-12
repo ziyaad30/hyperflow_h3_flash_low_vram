@@ -471,3 +471,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Q6_K (`256 × 5,376 × 7,168`): max absolute error `1.5258789e-5`, RMSE `2.0003024e-6`, median warmed kernel `0.131567 s`, peak allocated VRAM `42.40 MiB`.
 - Both passed the `2e-4` tolerance. Q6_K execution rose from 44.447 ms at 64 tokens to 131.567 ms at 256 tokens (about 2.96× for 4× tokens); this is a bounded projection benchmark, not full-model throughput.
 - Added `debug/18_full_projection_512_token_scaling.py` to test both selected complete projections at 512 tokens. Stage 18 is awaiting user execution.
+
+
+## Stage 18 result and Stage 19 handoff (2026-12-13)
+
+- [x] Stage 18 passed on GTX 1650 (SM75) at 512 tokens for both complete selected projections.
+- Q4_K (`512 × 256 × 5,376`): max absolute error `3.8146973e-6`, RMSE `5.0800281e-7`, median warmed kernel `0.016520 s`, peak allocated VRAM `11.74 MiB`.
+- Q6_K (`512 × 5,376 × 7,168`): max absolute error `2.0980835e-5`, RMSE `2.1070791e-6`, median warmed kernel `0.262931 s`, peak allocated VRAM `54.65 MiB`.
+- Both passed the `2e-4` tolerance. Doubling from 256 to 512 tokens approximately doubled warmed execution time for both formats, with peak allocated VRAM remaining modest for these isolated projections. These are kernel benchmarks, not end-to-end model throughput.
+- Added `debug/19_full_projection_1024_token_scaling.py` to extend the same full-projection parity and resource test to 1,024 tokens. Stage 19 is awaiting user execution.
