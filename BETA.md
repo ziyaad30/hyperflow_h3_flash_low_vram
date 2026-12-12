@@ -58,6 +58,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 17 both complete selected projections passed at 256 tokens: Q4_K 8.228 ms / 6.24 MiB; Q6_K 131.567 ms / 42.40 MiB; max errors 2.62e-6 and 1.53e-5.
 - 2026-12-13: Stage 18 both complete selected projections passed at 512 tokens: Q4_K 16.520 ms / 11.74 MiB; Q6_K 262.931 ms / 54.65 MiB; max errors 3.81e-6 and 2.10e-5.
 - 2026-12-13: Stage 19 both complete selected projections passed at 1,024 tokens: Q4_K 32.927 ms / 23.74 MiB; Q6_K 530.874 ms / 80.15 MiB; max errors 3.81e-6 and 2.29e-5.
+- 2026-12-13: Stage 20 complete Q6_K QKV projection `[5376, 21504]` passed at 16 tokens: 33.284 ms, 92.33 MiB peak, max error 3.05e-5.
 
 
 ## Licensing requirement
@@ -88,6 +89,10 @@ At 512 tokens, Q4_K passed all 256 rows (max error 3.81e-6, RMSE 5.08e-7, 16.520
 
 At 1,024 tokens, Q4_K passed all 256 rows (max error 3.81e-6, RMSE 5.07e-7, 32.927 ms, 23.74 MiB). Q6_K passed all 5,376 rows (max error 2.29e-5, RMSE 2.11e-6, 530.874 ms, 80.15 MiB). Both within 2e-4 tolerance; doubling from 512 tokens approximately doubled execution time.
 
-### Stage 20 — full Q6_K QKV projection: AWAITING TEST
+### Stage 20 — full Q6_K QKV projection: PASS
 
-`debug/20_full_q6k_qkv_projection.py` validates the complete Q6_K QKV projection `[5376, 21504]` at 16 tokens, extending full-projection coverage to a 21,504-feature input.
+The complete `blocks.0.attn.qkv_proj.weight` projection `[5,376, 21,504]` passed at 16 tokens. Max error 3.05e-5, RMSE 4.04e-6, median warmed kernel 33.284 ms, peak allocated VRAM 92.33 MiB. This confirms the kernel on a much wider attention projection.
+
+### Stage 21 — full Q6_K MLP fc1 projection: AWAITING TEST
+
+`debug/21_full_q6k_mlp_fc1_projection.py` validates `blocks.0.mlp.fc1.weight`, expected shape `[5,376, 28,672]`, across all output rows at 4 tokens. The script verifies the tensor's actual shape and Q6_K type before running.
