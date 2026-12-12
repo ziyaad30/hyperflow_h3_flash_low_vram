@@ -638,3 +638,16 @@ These rules are instructions to the assistant working on this repository. They a
 - Pushed `debug/38_full_mlp_fc2_8192_tokens.py`.
 - Tests the complete `blocks.0.mlp.fc2.weight` [14,336, 5,376] projection at 8,192 tokens against GGUF reference dequantization + PyTorch F.linear.
 - Five warmed repeats; tolerance 2e-4; compact one-line JSON output.
+
+
+## Stage 38 — full Q6_K MLP fc2 at 8,192 tokens: PASS
+
+- Complete `blocks.0.mlp.fc2.weight` [14,336, 5,376] passed on GTX 1650 (SM75).
+- Max absolute error 3.0517578e-5; RMSE 3.0643282e-6; median warmed kernel 8.626630 s; peak allocated VRAM 676.29 MiB.
+- Compared with 4,096 tokens, runtime scaled 2.02× and peak allocation increased 308.00 MiB. Passed the 2e-4 tolerance.
+
+## Stage 39 — full Q6_K MLP fc1 at 16,384 tokens: AWAITING TEST
+
+- Pushed `debug/39_full_q6k_mlp_fc1_16384_tokens.py`.
+- Extends complete `blocks.0.mlp.fc1.weight` [5,376, 28,672] to 16,384 tokens.
+- Five warmed repeats; tolerance 2e-4; compact one-line JSON output.
