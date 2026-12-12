@@ -42,16 +42,17 @@ def decode_q6(raw, rows, cols):
             z=packed[r,b]; ql=z[:128]; qh=z[128:192]; sc=z[192:208].view(np.int8)
             d=float(np.frombuffer(z[208:210].tobytes(),dtype=np.float16)[0]); dst=out[r,b*256:(b+1)*256]
             for n in (0,128):
+                scale_base=n//16
                 qlo=ql[n//2:n//2+32]; qhi=ql[n//2+32:n//2+64]; h=qh[n//4:n//4+32]
                 for l in range(32):
                     si=l//16; hv=int(h[l]); a=int(qlo[l]); c=int(qhi[l])
                     # Parenthesize the signed 6-bit reconstruction before scaling.
                     vals=(((a&15)|((hv&3)<<4))-32,((c&15)|(((hv>>2)&3)<<4))-32,
                           ((a>>4)|(((hv>>4)&3)<<4))-32,((c>>4)|(((hv>>6)&3)<<4))-32)
-                    dst[n+l+0]=d*int(sc[si+0])*vals[0]
-                    dst[n+l+32]=d*int(sc[si+2])*vals[1]
-                    dst[n+l+64]=d*int(sc[si+4])*vals[2]
-                    dst[n+l+96]=d*int(sc[si+6])*vals[3]
+                    dst[n+l+0]=d*int(sc[scale_base+si+0])*vals[0]
+                    dst[n+l+32]=d*int(sc[scale_base+si+2])*vals[1]
+                    dst[n+l+64]=d*int(sc[scale_base+si+4])*vals[2]
+                    dst[n+l+96]=d*int(sc[scale_base+si+6])*vals[3]
     return out
 
 def main():
