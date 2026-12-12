@@ -462,3 +462,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `1.3351440e-5`, RMSE `2.0008069e-6`, median warmed kernel time `0.044447 s`, peak allocated VRAM `35.61 MiB`; passed the `2e-4` tolerance.
 - This validates the entire selected real Q6_K projection with fused dequantization+GEMM and no separate GPU-resident dequantized weight matrix. Timing is the warmed kernel measurement, not end-to-end transformer performance.
 - Added `debug/17_full_projection_token_scaling.py`: raises the activation batch to 256 tokens while testing the complete selected Q6_K projection (5,376 rows) and complete selected Q4_K factor projection (256 rows). Stage 17 is awaiting user execution.
+
+
+## Stage 17 result and Stage 18 handoff (2026-12-13)
+
+- [x] Stage 17 passed on GTX 1650 (SM75) at 256 tokens for both complete selected projections.
+- Q4_K (`256 × 256 × 5,376`): max absolute error `2.6226044e-6`, RMSE `4.9149241e-7`, median warmed kernel `0.008228 s`, peak allocated VRAM `6.24 MiB`.
+- Q6_K (`256 × 5,376 × 7,168`): max absolute error `1.5258789e-5`, RMSE `2.0003024e-6`, median warmed kernel `0.131567 s`, peak allocated VRAM `42.40 MiB`.
+- Both passed the `2e-4` tolerance. Q6_K execution rose from 44.447 ms at 64 tokens to 131.567 ms at 256 tokens (about 2.96× for 4× tokens); this is a bounded projection benchmark, not full-model throughput.
+- Added `debug/18_full_projection_512_token_scaling.py` to test both selected complete projections at 512 tokens. Stage 18 is awaiting user execution.
