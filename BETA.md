@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 37 — full MLP fc1 projection at 8,192 tokens (awaiting test)**
+**Stage 42 — full Q4_K factorised K-projection down matrix at 16,384 tokens (awaiting test)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -230,3 +230,15 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Added `debug/41_full_q6k_qkv_16384_tokens.py` to validate complete `blocks.0.attn.qkv_proj.weight` [5,376, 21,504] at 16,384 tokens.
 - Five warmed repeats; GGUF reference dequantization + PyTorch F.linear; 2e-4 tolerance; compact one-line JSON output.
+
+
+## Stage 41 — full Q6_K attention QKV at 16,384 tokens: PASS
+
+- Complete `blocks.0.attn.qkv_proj.weight` [5,376, 21,504] passed on GTX 1650 (SM75).
+- Max absolute error `8.39233398e-5`; RMSE `4.48572746e-6`; median warmed kernel `26.144504 s`; peak allocated VRAM `1,770.44 MiB`.
+- The result is within the `2e-4` tolerance. Stages 39–41 now validate both full MLP projections and QKV at 16,384 tokens.
+
+## Stage 42 — full Q4_K factorised K-projection down matrix at 16,384 tokens: AWAITING TEST
+
+- Added `debug/42_full_q4k_k_down_16384_tokens.py` for `blocks.10.attn.k_proj.down.weight` [256, 5,376] at 16,384 tokens.
+- Five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact JSON output.
