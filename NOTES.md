@@ -651,3 +651,11 @@ These rules are instructions to the assistant working on this repository. They a
 - Pushed `debug/39_full_q6k_mlp_fc1_16384_tokens.py`.
 - Extends complete `blocks.0.mlp.fc1.weight` [5,376, 28,672] to 16,384 tokens.
 - Five warmed repeats; tolerance 2e-4; compact one-line JSON output.
+
+
+## Stage 39 — full Q6_K MLP fc1 at 16,384 tokens: PASS
+
+- Complete Q6_K `blocks.0.mlp.fc1.weight` [5,376, 28,672] passed on GTX 1650 (SM75).
+- Max absolute error 1.2207031e-4; RMSE 8.6954469e-6; median warmed kernel 34.947441 s; peak allocated VRAM 2,248.59 MiB.
+- Compared with Stage 37 at 8,192 tokens, runtime scaled 2.02× and peak allocation increased 1,064.00 MiB. The result remains within the 2e-4 tolerance and demonstrates that this complete projection fits at 16,384 tokens on the target GPU.
+- Stage 40: `debug/40_full_mlp_fc2_16384_tokens.py` tests the complete Q6_K MLP fc2 [14,336, 5,376] at 16,384 tokens with five warmed repeats and the same 2e-4 parity threshold.
