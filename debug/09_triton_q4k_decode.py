@@ -47,8 +47,8 @@ def main():
         raw_all = np.asarray(tensor.data, dtype=np.uint8)
         # GGUF Q4_K packed rows are [rows, blocks_per_row * 144].
         raw_blocks = np.ascontiguousarray(raw_all.reshape(-1, 144)[:BLOCKS])
-        from debug_06_custom_quant_decode import decode_q4
-        expected = decode_q4(raw_blocks.reshape(1, -1), 1, BLOCKS * 256).reshape(-1)
+        from gguf.quants import dequantize
+        expected = dequantize(raw_blocks, tensor.tensor_type).reshape(-1)
         raw_gpu = torch.from_numpy(raw_blocks.reshape(-1).copy()).to("cuda")
         out = torch.empty((BLOCKS * 256,), device="cuda", dtype=torch.float32)
         start = time.perf_counter()
