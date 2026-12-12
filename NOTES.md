@@ -418,3 +418,12 @@ These rules are instructions to the assistant working on this repository. They a
 - The initial 3D broadcast kernel failed Triton shape compatibility. The per-output-row kernel compiled and passed exact-scale numerical comparison; retain this simpler SM75-compatible layout for now.
 - Added `debug/12_triton_q6k_fused_gemm.py` to test the same fused decode+GEMM concept for Q6_K against the trusted GGUF/PyTorch reference. Stage 12 is awaiting the user's run; do not claim Q6_K fused GEMM passes yet.
 - Decoder parity plus Stage 11 now establish a validated Q4_K fused path on a small real tensor slice. Full projection sizes, throughput, and memory behavior remain to be tested.
+
+
+## Stage 12 result and Stage 13 handoff (2026-12-13)
+
+- [x] Stage 12 fused Q6_K decode+GEMM passed on NVIDIA GTX 1650 (SM75), using 4 tokens × 7,168 input features × 16 output rows from a real checkpoint tensor.
+- Numerical parity against GGUF dequantization followed by PyTorch `F.linear`: max absolute error `5.7220459e-6`, RMSE `1.8804268e-6`, within the `2e-4` tolerance.
+- Measured kernel time `0.311581 s`; peak allocated VRAM `0.20 MiB`. This first-call measurement includes compilation and is not a steady-state performance benchmark.
+- Together with Stage 11, both Q4_K and Q6_K fused decode+GEMM prototypes now pass bounded real-checkpoint parity on SM75. These tests validate only 16 output rows and 4 tokens, not full projection throughput or full-model behavior.
+- Added `debug/13_expanded_fused_gemm.py`: tests 128 output rows for both quant formats, retains 4 input tokens, verifies against GGUF/PyTorch references, and reports median warmed kernel time over five launches plus peak allocated VRAM. Stage 13 is awaiting user execution.
