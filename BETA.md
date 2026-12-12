@@ -1,11 +1,16 @@
 # Beta Status
 
 ## Current stage
-**Stage 7 — bounded CUDA linear smoke**
+**Stage 8 — Triton SM75 compile/launch probe**
 
-Stage 6 passed: independent NumPy Q4_K and Q6_K decoders both match the installed GGUF reference exactly on selected real checkpoint tensors (max absolute error 0; RMSE 0). The Q6_K second-half scale offset was corrected and the full comparison rerun passed.
+Stages 6 and 7 passed:
+- Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
+- Bounded CUDA linear smoke passed on the GTX 1650. Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This used reference-dequantized sample weights and PyTorch CUDA F.linear; it is not a custom quantized kernel.
 
-Stage 7 script debug/07_cuda_linear_smoke.py is pushed and awaiting execution. It uses small real packed tensor slices only (32 rows × 4 quant blocks, 1,024 input features), then compares CPU and CUDA F.linear. It does not load full weights onto the GPU.
+Stage 8 debug/08_triton_sm75_probe.py is pushed and awaiting execution. It verifies Triton compilation and launch on SM75 with a compact numerical check.
+
+## Reusable Krea 2 reference
+It is fine to refer to the user's Krea 2 repository periodically for proven memory-saving, loading, and optimization patterns. Adapt relevant lessons to H3 rather than copying blindly; this project remains standalone and must not acquire a runtime dependency on Krea 2.
 
 ## Confirmed environment
 - Python 3.12.12; PyTorch 2.9.0+cu126; Triton 3.2.0; safetensors 0.8.0; gguf installed.
