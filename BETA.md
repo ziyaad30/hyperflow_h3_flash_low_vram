@@ -1,13 +1,13 @@
 # Beta Status
 
 ## Current stage
-**Stage 14 — fused GEMM token-batch scaling (64 tokens)**
+**Stage 16 — complete Q6_K output projection (5,376 rows × 64 tokens)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
 - Bounded CUDA linear smoke passed on the GTX 1650. Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This used reference-dequantized sample weights and PyTorch CUDA F.linear; it is not a custom quantized kernel.
 
-Stage 8 passed: Triton 3.2.0 compiled and launched on the GTX 1650 (SM75); 4096 elements, max absolute error 0.0. Stage 9 passed: the Triton Q4_K decoder exactly matched the GGUF reference on 32 real blocks (8,192 values), max error 0 and RMSE 0, using 0.13 MiB peak allocated VRAM. Stage 10 passed: Triton Q6_K decoder exactly matched the GGUF reference on 32 real blocks (8,192 values), max error 0, RMSE 0, peak allocated VRAM 0.13 MiB. Stage 11 passed: `debug/11_triton_q4k_fused_gemm.py` fused Q4_K block decoding directly into a Triton GEMM on the GTX 1650 (SM75), using 4 tokens × 5,376 input features × 16 output rows from a real checkpoint tensor. Against GGUF dequantization + PyTorch `F.linear`, max absolute error was 3.5763e-7 and RMSE 1.2725e-7 (tolerance 2e-4); peak allocated VRAM was 0.13 MiB and measured kernel time was 0.344327 s (first-call timing, not steady-state benchmark). The original 3D broadcast was replaced with a per-output-row reduction to satisfy Triton 3.2.0 shape constraints. Stage 12 passed: fused Q6_K decode+GEMM on GTX 1650 (SM75), 4 tokens × 7,168 input features × 16 output rows; max absolute error 5.7220e-6, RMSE 1.8804e-6, kernel time 0.311581 s (first-call), peak allocated VRAM 0.20 MiB. Both Q4_K and Q6_K fused prototypes now pass bounded parity. Stage 13 passed both formats at 128 output rows and 4 tokens. Q4_K max abs error 1.1027e-6, RMSE 3.2420e-7, median warmed launch 95 µs, peak allocated VRAM 0.45 MiB. Q6_K max abs error 9.5367e-6, RMSE 2.1265e-6, median warmed launch 130 µs, peak VRAM 0.83 MiB. Stage 14 (`debug/14_fused_gemm_token_scaling.py`) increases the activation batch to 64 tokens while retaining 128 output rows; awaiting user execution.
+Stage 8 passed: Triton 3.2.0 compiled and launched on the GTX 1650 (SM75); 4096 elements, max absolute error 0.0. Stage 9 passed: the Triton Q4_K decoder exactly matched the GGUF reference on 32 real blocks (8,192 values), max error 0 and RMSE 0, using 0.13 MiB peak allocated VRAM. Stage 10 passed: Triton Q6_K decoder exactly matched the GGUF reference on 32 real blocks (8,192 values), max error 0, RMSE 0, peak allocated VRAM 0.13 MiB. Stage 11 passed: `debug/11_triton_q4k_fused_gemm.py` fused Q4_K block decoding directly into a Triton GEMM on the GTX 1650 (SM75), using 4 tokens × 5,376 input features × 16 output rows from a real checkpoint tensor. Against GGUF dequantization + PyTorch `F.linear`, max absolute error was 3.5763e-7 and RMSE 1.2725e-7 (tolerance 2e-4); peak allocated VRAM was 0.13 MiB and measured kernel time was 0.344327 s (first-call timing, not steady-state benchmark). The original 3D broadcast was replaced with a per-output-row reduction to satisfy Triton 3.2.0 shape constraints. Stage 12 passed: fused Q6_K decode+GEMM on GTX 1650 (SM75), 4 tokens × 7,168 input features × 16 output rows; max absolute error 5.7220e-6, RMSE 1.8804e-6, kernel time 0.311581 s (first-call), peak allocated VRAM 0.20 MiB. Both Q4_K and Q6_K fused prototypes now pass bounded parity. Stage 13 passed both formats at 128 output rows and 4 tokens. Q4_K max abs error 1.1027e-6, RMSE 3.2420e-7, median warmed launch 95 µs, peak allocated VRAM 0.45 MiB. Q6_K max abs error 9.5367e-6, RMSE 2.1265e-6, median warmed launch 130 µs, peak VRAM 0.83 MiB. Stage 14 passed at 64 tokens. Stage 15 passed at 64 tokens with all 256 Q4_K output rows and 512 Q6_K output rows; Stage 16 now tests all 5,376 Q6_K output rows.
 
 ## Reusable Krea 2 reference
 Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to this exact repository periodically for proven memory-saving, loading, and optimization patterns. Adapt relevant lessons to H3 rather than copying blindly; this project remains standalone and must not acquire a runtime dependency on Krea 2.
@@ -30,7 +30,7 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 ## Current diagnostics
 - debug/06_custom_quant_decode.py — passed exact CPU parity for both quant formats.
 - debug/07_cuda_linear_smoke.py — passed; bounded CUDA baseline only.
-- Stage 7 is a bounded CUDA baseline only. Stages 9 and 10 validate custom Triton Q4_K and Q6_K block decoders exactly on bounded real-checkpoint samples. Stages 11 and 12 validate bounded Q4_K and Q6_K fused quantized GEMM respectively; 128-row slices and warmed small-batch performance now pass; larger token-batch scaling remains under test.
+- Stage 7 is a bounded CUDA baseline only. Stages 9 and 10 validate custom Triton Q4_K and Q6_K block decoders exactly on bounded real-checkpoint samples. Stages 11 and 12 validate bounded Q4_K and Q6_K fused quantized GEMM respectively; 128-row slices and warmed small-batch performance now pass; 64-token scaling and the full selected Q4_K output projection pass; the complete Q6_K output projection is now under test.
 
 ## Mandatory assistant workflow rules
 - **AUTOMATICALLY PROCEED:** Analyse each supplied test result and push the next logical test without waiting for the user to say NEXT or proceed.
@@ -52,7 +52,8 @@ Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to
 - 2026-12-13: Stage 11 fused Q4_K decode+GEMM passed on GTX 1650 (SM75): max abs error 3.5763e-7, RMSE 1.2725e-7, 0.13 MiB peak allocated VRAM; first-call kernel time 0.344327 s.
 - 2026-12-13: Stage 12 fused Q6_K decode+GEMM passed on GTX 1650 (SM75): max abs error 5.7220e-6, RMSE 1.8804e-6, peak allocated VRAM 0.20 MiB; first-call kernel time 0.311581 s.
 - 2026-12-13: Stage 13 Q4_K/Q6_K fused GEMM passed at 128 output rows. Q4_K 95 µs / 0.45 MiB; Q6_K 130 µs / 0.83 MiB; both within numerical tolerance.
-- 2026-12-13: Stage 14 64-token fused GEMM scaling test pushed; awaiting user result.
+- 2026-12-13: Stage 14 64-token fused GEMM scaling passed: Q4_K 0.938 ms / 1.71 MiB; Q6_K 1.106 ms / 2.50 MiB.
+- 2026-12-13: Stage 15 passed: Q4_K all 256 rows at 64 tokens (1.791 ms / 2.11 MiB); Q6_K 512 rows (4.313 ms / 4.75 MiB).
 
 
 ## Licensing requirement
@@ -63,6 +64,10 @@ The reference HyperFlow H3 Flash code is licensed under Apache License 2.0. Appl
 
 Both formats passed on GTX 1650 (SM75), with 128 output rows and five warmed launches. Q4_K (`64 × 128 × 5,376`): max error 2.03e-6, RMSE 3.40e-7, 0.938 ms median, 1.71 MiB peak allocated VRAM. Q6_K (`64 × 128 × 7,168`): max error 1.05e-5, RMSE 2.06e-6, 1.106 ms median, 2.50 MiB peak. Both remain well within the 2e-4 tolerance. These timings are bounded kernel measurements, not end-to-end throughput.
 
-### Stage 15 — larger output-row coverage: AWAITING TEST
+### Stage 15 — larger output-row coverage: PASS
 
-`debug/15_full_output_row_gemm.py` tests 64 tokens across all 256 output rows of the selected Q4_K projection and 512 output rows of the selected Q6_K projection, with numerical parity and warmed timing.
+At 64 tokens, Q4_K passed all 256 output rows (max error 2.38e-6, RMSE 4.97e-7, 1.791 ms, 2.11 MiB). Q6_K passed 512 output rows (max error 1.34e-5, RMSE 2.23e-6, 4.313 ms, 4.75 MiB). Both within 2e-4 tolerance.
+
+### Stage 16 — complete Q6_K output projection: AWAITING TEST
+
+`debug/16_full_q6k_projection_gemm.py` tests all 5,376 output rows × 7,168 input features at 64 tokens, comparing fused Triton output with GGUF dequantization + PyTorch `F.linear`.
