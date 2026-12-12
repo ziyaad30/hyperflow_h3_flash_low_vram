@@ -1,5 +1,13 @@
 # MiniMax-H3 HyperFlow FL2VA Low-VRAM — Project Notes
 
+## Assistant workflow rule — mandatory
+
+- **Never give the user command-line commands to run.** Do not ask them to open PowerShell, Command Prompt, a terminal, or type/paste commands.
+- Do not make command-line execution the user's next step. Handle repository edits, diagnostics, and code changes directly through the available GitHub/tools workflow wherever possible.
+- If a test genuinely requires execution on the user's machine and no direct tool can run it, explain the limitation briefly and ask for the diagnostic result only if the user independently chooses to run it. Never provide a command as the instruction.
+- This rule applies to every future stage, script, test, and handoff.
+
+
 ## Goal
 Build a standalone, low-VRAM implementation of the actual HyperFlow H3 Flash **FL2VA 13.7B** model, using its `fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf` checkpoint. Independently implement the loader, transformer, quantized execution and generation pipeline.
 
