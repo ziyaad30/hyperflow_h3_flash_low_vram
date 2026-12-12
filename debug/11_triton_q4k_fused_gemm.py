@@ -79,7 +79,10 @@ def main():
               "peak_allocated_mb":round(torch.cuda.max_memory_allocated()/1048576,2)})
         return 0 if ok else 3
     except Exception as exc:
-        emit({"status":"error","stage":"q4k_fused_gemm","error":type(exc).__name__,"message":str(exc)[:160]})
+        detail = str(exc)
+        # Keep the actionable compiler diagnostic, not only the echoed source.
+        emit({"status":"error","stage":"q4k_fused_gemm","error":type(exc).__name__,
+              "message":detail[-320:].replace("\\n", " ")})
         return 4
 
 if __name__ == "__main__":
