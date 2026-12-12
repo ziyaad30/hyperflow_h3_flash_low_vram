@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 28 — full MLP fc2 projection at 256 tokens (awaiting test)**
+**Stage 29 — full MLP fc1 projection at 512 tokens (awaiting test)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -128,3 +128,7 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - 2026-12-13: Stage 27 complete Q6_K MLP fc1 [5,376, 28,672] passed at 256 tokens: max error 6.10e-5, RMSE 7.64e-6, 528.341 ms median warmed kernel, 153.84 MiB peak allocated VRAM. Compared with 64 tokens, runtime scaled 4.03× for 4× tokens; peak allocation increased 24.84 MiB.
 - Stage 28: `debug/28_full_mlp_fc2_256_tokens.py` tests the complete MLP fc2 [14,336, 5,376] at 256 tokens. Awaiting user execution.
+
+
+- 2026-12-13: Stage 28 complete Q6_K MLP fc2 [14,336, 5,376] passed at 256 tokens: max error 2.29e-5, RMSE 3.06e-6, 262.418 ms median warmed kernel, 80.29 MiB peak allocated VRAM. Compared with 64 tokens, runtime scaled 3.92× for 4× tokens; peak allocation increased 14.79 MiB.
+- Stage 29: `debug/29_full_q6k_mlp_fc1_512_tokens.py` tests complete MLP fc1 [5,376, 28,672] at 512 tokens. Awaiting user execution.
