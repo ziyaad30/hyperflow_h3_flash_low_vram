@@ -30,10 +30,11 @@ def main():
     for qname,cfg in TARGETS.items():
         try:
             t=next(x for x in reader.tensors if str(x.name)==cfg["name"])
-            rows,cols=map(int,t.shape)
             block_bytes=144 if qname=="Q4_K" else 210
-            blocks_per_row=cols//256
-            packed=np.asarray(t.data,dtype=np.uint8).reshape(rows,blocks_per_row,block_bytes)
+            raw=np.asarray(t.data,dtype=np.uint8)
+            packed_rows=int(raw.shape[0])
+            blocks_per_row=int(raw.shape[1])//block_bytes
+            packed=raw.reshape(packed_rows,blocks_per_row,block_bytes)
             packed_sample=np.ascontiguousarray(packed[:cfg["rows"],:cfg["blocks"],:]).reshape(cfg["rows"],-1)
             weight=dequantize(packed_sample,t.tensor_type).copy()
             in_features=int(weight.shape[1])
