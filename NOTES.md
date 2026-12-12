@@ -659,3 +659,11 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error 1.2207031e-4; RMSE 8.6954469e-6; median warmed kernel 34.947441 s; peak allocated VRAM 2,248.59 MiB.
 - Compared with Stage 37 at 8,192 tokens, runtime scaled 2.02× and peak allocation increased 1,064.00 MiB. The result remains within the 2e-4 tolerance and demonstrates that this complete projection fits at 16,384 tokens on the target GPU.
 - Stage 40: `debug/40_full_mlp_fc2_16384_tokens.py` tests the complete Q6_K MLP fc2 [14,336, 5,376] at 16,384 tokens with five warmed repeats and the same 2e-4 parity threshold.
+
+
+## Stage 40 — full Q6_K MLP fc2 at 16,384 tokens: PASS
+
+- Complete `blocks.0.mlp.fc2.weight` [14,336, 5,376] passed on GTX 1650 (SM75).
+- Max absolute error 3.0517578e-5; RMSE 3.0644717e-6; median warmed kernel 17.412023 s; peak allocated VRAM 1,292.29 MiB.
+- Compared with Stage 38 at 8,192 tokens, runtime scaled 2.02× and peak allocation increased 616.00 MiB. This completes full MLP `fc1` and `fc2` parity at 16,384 tokens.
+- Stage 41 extends the complete Q6_K attention QKV projection [5,376, 21,504] from 16 to 16,384 tokens to validate the next major transformer projection at the same sequence scale.
