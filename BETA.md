@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 35 — full MLP fc1 projection at 4,096 tokens (awaiting test)**
+**Stage 36 — full MLP fc2 projection at 4,096 tokens (awaiting test)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -156,3 +156,16 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - 2026-12-13: Stage 34 complete Q6_K MLP fc2 [14,336, 5,376] passed at 2,048 tokens: max error 2.67e-5, RMSE 3.07e-6, 2,131.064 ms median warmed kernel, 214.29 MiB peak allocated VRAM. Doubling tokens from 1,024 produced 2.01× runtime and +76.00 MiB peak allocation.
 - Stage 35: `debug/35_full_q6k_mlp_fc1_4096_tokens.py` extends complete MLP fc1 [5,376, 28,672] to 4,096 tokens. Awaiting user execution.
+
+
+## Stage 35 — full Q6_K MLP fc1 at 4,096 tokens: PASS
+
+- Complete `blocks.0.mlp.fc1.weight` [5,376, 28,672] passed on GTX 1650 (SM75).
+- Max absolute error 1.0681152e-4; RMSE 8.6972805e-6; median warmed kernel 8.575375 s; peak allocated VRAM 652.59 MiB.
+- Compared with 2,048 tokens, runtime scaled 2.02× and peak allocation increased 266.00 MiB. Passed the 2e-4 tolerance.
+
+## Stage 36 — full Q6_K MLP fc2 at 4,096 tokens: AWAITING TEST
+
+- Pushed `debug/36_full_mlp_fc2_4096_tokens.py`.
+- Tests the complete `blocks.0.mlp.fc2.weight` [14,336, 5,376] projection at 4,096 tokens against GGUF reference dequantization + PyTorch F.linear.
+- Five warmed repeats; tolerance 2e-4; compact one-line JSON output.
