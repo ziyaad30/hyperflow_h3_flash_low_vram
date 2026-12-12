@@ -408,3 +408,13 @@ These rules are instructions to the assistant working on this repository. They a
 - [ ] Stage 11 remains unresolved. Do not treat the fused GEMM as validated until the compiler issue is corrected and numerical parity passes.
 
 - Follow-up diagnosis: Triton rejected the original 3D broadcast/reduction (`[4,1,256] * [1,16,256]`) with `Cannot make_shape_compatible` (dimension mismatch 16 vs 256). Reworked the kernel to process one output row per program, multiply a `[4,256]` token tile by one `[256]` decoded weight vector, and reduce across the feature axis. This is a compiler-shape workaround, not yet a correctness or speed pass; rerun Stage 11.
+
+
+## Stage 11 result and Stage 12 handoff (2026-12-13)
+
+- [x] Stage 11 fused Q4_K decode+GEMM passed on the GTX 1650 (SM75), using 4 tokens × 5,376 input features × 16 output rows from a real checkpoint tensor.
+- Numerical parity against GGUF dequantization followed by PyTorch `F.linear`: max absolute error `3.5762787e-7`, RMSE `1.2724765e-7`; comfortably inside the test tolerance (`2e-4`).
+- Measured kernel time `0.344327 s`; peak allocated VRAM `0.13 MiB`. This is a bounded correctness prototype; its timing includes first-call Triton compilation and is not a representative steady-state performance benchmark.
+- The initial 3D broadcast kernel failed Triton shape compatibility. The per-output-row kernel compiled and passed exact-scale numerical comparison; retain this simpler SM75-compatible layout for now.
+- Added `debug/12_triton_q6k_fused_gemm.py` to test the same fused decode+GEMM concept for Q6_K against the trusted GGUF/PyTorch reference. Stage 12 is awaiting the user's run; do not claim Q6_K fused GEMM passes yet.
+- Decoder parity plus Stage 11 now establish a validated Q4_K fused path on a small real tensor slice. Full projection sizes, throughput, and memory behavior remain to be tested.
