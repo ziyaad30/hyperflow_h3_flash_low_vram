@@ -262,3 +262,19 @@ These rules are instructions to the assistant working on this repository. They a
 - It inventories actual metadata key names, top-level tensor roots, block tensor families, quantization counts by block family, and a maximum of 10 factorised tensor examples.
 - It performs no GPU loading and writes no diagnostic files.
 - Next: analyse Stage 2 output, then build a bounded CPU reference test for the GGUF Q4_K/Q6_K block decoding actually present in this checkpoint.
+## Stage 2 — GGUF layout results (2026-12-13)
+
+- [x] Metadata is present: exactly three keys (`GGUF.version`, `GGUF.tensor_count`, `GGUF.kv_count`). The previous empty result was due to the earlier inspector's metadata handling.
+- [x] 47 blocks, indices 0–46.
+- [x] Block family counts: attention 3 tensors/block, MLP 2, AdaLN 1, norm1 1, norm2 1.
+- [x] Attention quant counts: Q4_K 182, Q6_K 14, BF16 94.
+- [x] MLP quant counts: Q6_K 69, Q4_K 59.
+- [x] AdaLN BF16 94; norm1 BF16 47; norm2 BF16 47.
+- [x] Factorised Q/K/V/output projections confirmed. Example stored shapes vary: Q/K down [5376,768], V down [5376,1024], output down [7168,1792]; corresponding up factors restore output dimensions. Do not assume a common rank.
+- [x] Non-block modules include token_refiner, final_layer, endpoint_time_embedder, time_embedder, audio/video patch projections, condition_proj, rope and HyperFlow schedule/gate tensors.
+
+## Stage 3 — quantized buffer/API probe
+
+- `debug/03_quant_api_probe.py` pushed. It inspects the installed `gguf.quants` API and one raw packed Q4_K and Q6_K tensor buffer without decoding or moving weights to GPU.
+- Output is one compact JSON line with API signatures and raw buffer dtype/shape/byte counts/offsets.
+- Next after this probe: implement a CPU reference decode test using the installed GGUF quant implementation, then compare decoded values and matrix multiplication against an independent reference.
