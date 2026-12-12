@@ -1,16 +1,16 @@
 # Beta Status
 
 ## Current stage
-**Stage 8 — Triton SM75 compile/launch probe**
+**Stage 9 — first real-checkpoint Triton quantized primitive**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
 - Bounded CUDA linear smoke passed on the GTX 1650. Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This used reference-dequantized sample weights and PyTorch CUDA F.linear; it is not a custom quantized kernel.
 
-Stage 8 debug/08_triton_sm75_probe.py is pushed and awaiting execution. It verifies Triton compilation and launch on SM75 with a compact numerical check.
+Stage 8 passed: Triton 3.2.0 compiled and launched on the GTX 1650 (SM75); 4096 elements, max absolute error 0.0. Stage 9 is the next validation step: a bounded real-checkpoint Triton quantized primitive, compared against the exact CPU/reference path.
 
 ## Reusable Krea 2 reference
-It is fine to refer to the user's Krea 2 repository periodically for proven memory-saving, loading, and optimization patterns. Adapt relevant lessons to H3 rather than copying blindly; this project remains standalone and must not acquire a runtime dependency on Krea 2.
+Canonical Krea 2 reference: https://github.com/ziyaad30/Krea-2-LowVRAM. Refer to this exact repository periodically for proven memory-saving, loading, and optimization patterns. Adapt relevant lessons to H3 rather than copying blindly; this project remains standalone and must not acquire a runtime dependency on Krea 2.
 
 ## Confirmed environment
 - Python 3.12.12; PyTorch 2.9.0+cu126; Triton 3.2.0; safetensors 0.8.0; gguf installed.
@@ -29,7 +29,7 @@ It is fine to refer to the user's Krea 2 repository periodically for proven memo
 
 ## Current diagnostics
 - debug/06_custom_quant_decode.py — passed exact CPU parity for both quant formats.
-- debug/07_cuda_linear_smoke.py — pushed; awaiting CUDA execution result.
+- debug/07_cuda_linear_smoke.py — passed; bounded CUDA baseline only.
 - Stage 7 is a bounded CUDA baseline only. Do not claim a custom Triton quantized kernel is implemented or validated yet.
 
 ## Mandatory assistant workflow rules
@@ -46,4 +46,4 @@ It is fine to refer to the user's Krea 2 repository periodically for proven memo
 - 2026-12-13: Stages 0–5 passed.
 - 2026-12-13: Stage 6 Q4_K and Q6_K independent decoder parity passed exactly.
 - 2026-12-13: Stage 7 bounded CUDA linear smoke passed on GTX 1650 (Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB).
-- 2026-12-13: Stage 8 Triton SM75 compile/launch probe pushed; awaiting user result.
+- 2026-12-13: Stage 8 Triton SM75 compile/launch probe passed on GTX 1650; 4096 elements, max absolute error 0.0.
