@@ -480,3 +480,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Q6_K (`512 × 5,376 × 7,168`): max absolute error `2.0980835e-5`, RMSE `2.1070791e-6`, median warmed kernel `0.262931 s`, peak allocated VRAM `54.65 MiB`.
 - Both passed the `2e-4` tolerance. Doubling from 256 to 512 tokens approximately doubled warmed execution time for both formats, with peak allocated VRAM remaining modest for these isolated projections. These are kernel benchmarks, not end-to-end model throughput.
 - Added `debug/19_full_projection_1024_token_scaling.py` to extend the same full-projection parity and resource test to 1,024 tokens. Stage 19 is awaiting user execution.
+
+
+## Stage 19 result and Stage 20 handoff (2026-12-13)
+
+- [x] Stage 19 passed on GTX 1650 (SM75) at 1,024 tokens for both complete selected projections.
+- Q4_K (`1,024 × 256 × 5,376`): max absolute error `3.8146973e-6`, RMSE `5.0736372e-7`, median warmed kernel `0.032927 s`, peak allocated VRAM `23.74 MiB`.
+- Q6_K (`1,024 × 5,376 × 7,168`): max absolute error `2.2888184e-5`, RMSE `2.1059818e-6`, median warmed kernel `0.530874 s`, peak allocated VRAM `80.15 MiB`.
+- Both passed the `2e-4` tolerance. Doubling from 512 to 1,024 tokens approximately doubled warmed execution time; the complete selected Q6_K projection used 80.15 MiB peak allocated VRAM. These are isolated kernel benchmarks, not end-to-end model throughput.
+- Added `debug/20_full_q6k_qkv_projection.py` to validate a different full Q6_K projection (`blocks.0.attn.qkv_proj.weight`, logical shape `[5376, 21504]`) at 16 tokens. This expands input-width coverage from 7,168 to 21,504 features. Stage 20 is awaiting user execution.
