@@ -260,10 +260,14 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 - This is a metadata-only inspection (no CUDA allocation or kernel launch). Its output will determine the next valid projection test rather than assuming Q/K/V share dimensions.
 
 
-### Stage 43 — factorised Q-projection down GEMM: INVALID INITIAL LAYOUT; CORRECTED TEST AWAITING
+### Stage 43 — factorised Q-projection down GEMM: PASS
 
-- The initial reported pass used `[256,10752]` and is invalidated by the later GGUF inventory. Correct logical shape is `[512,5376]`; Stage 43 script corrected to test all 512 output rows at 16,384 tokens. Awaiting rerun.
+- Corrected logical shape `[512,5376]` passed at 16,384 tokens: max abs error `4.7683716e-6`, RMSE `3.7173902e-7`, median `1.049073 s`, peak VRAM `369.48 MiB`. The original `[256,10752]` result is invalidated.
 
 ### Stage 44 — factorised Q/K/V tensor layout inspection: PASS
 
 - Confirmed Q/V down rank 512 and K down rank 256. GGUF dimensions: Q down `[5376,512]`, Q up `[512,7168]`; K down `[5376,256]`, K up `[256,7168]`; V down `[5376,512]`, V up `[512,7168]`. All six tensors exist and are quant type 12 (Q4_K).
+
+### Stage 45 — factorised V-projection down GEMM: AWAITING TEST
+
+- Added `debug/45_full_q4k_v_down_16384_tokens.py` to test V-down logical shape `[512,5376]` at 16,384 tokens. Five warmed repeats; GGUF reference parity; `2e-4` tolerance.
