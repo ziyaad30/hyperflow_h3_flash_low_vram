@@ -26,19 +26,22 @@ def _q6k_fused_gemm(RAW, X, Y, NB: tl.constexpr, K: tl.constexpr, N: tl.constexp
     lane = local % 32
     group = local // 32
     ql_offset = half * 64 + lane + (group % 2) * 32
-    ql_byte = tl.load(RAW + ni * (NB * 210) + tl.program_id(1) * 210 + ql_offset).to(tl.int32)
+    acc = tl.zeros((4,), tl.float32)
+    for bi in range(NB):
+        base = ni * (NB * 210) + bi * 210
+        ql_byte = tl.load(RAW + base + ql_offset).to(tl.int32)
     low_nibble = tl.where(group < 2, ql_byte & 15, ql_byte >> 4)
-    qh_byte = tl.load(RAW + ni * (NB * 210) + tl.program_id(1) * 210 + 128 + half * 32 + lane).to(tl.int32)
+        qh_byte = tl.load(RAW + base + 128 + half * 32 + lane).to(tl.int32)
     qh_bits = (qh_byte >> (group * 2)) & 3
     quant = (low_nibble | (qh_bits << 4)) - 32
     scale_index = half * 8 + lane // 16 + group * 2
-    scale_byte = tl.load(RAW + ni * (NB * 210) + tl.program_id(1) * 210 + 192 + scale_index).to(tl.int32)
+        scale_byte = tl.load(RAW + base + 192 + scale_index).to(tl.int32)
     scale = tl.where(scale_byte >= 128, scale_byte - 256, scale_byte)
-    d_bits = tl.load(RAW + ni * (NB * 210) + tl.program_id(1) * 210 + 208).to(tl.uint16) | (tl.load(RAW + ni * (NB * 210) + tl.program_id(1) * 210 + 209).to(tl.uint16) << 8)
-    d = tl.cast(d_bits, tl.float16, bitcast=True).to(tl.float32)
-    w = d * scale.to(tl.float32) * quant.to(tl.float32)
-    xv = tl.load(X + mi[:, None] * K + tl.program_id(1) * 256 + kk[None, :], mi[:, None] < M, 0)
-    acc = tl.sum(xv * w[None, :], axis=1)
+        d_bits = tl.load(RAW + base + 208).to(tl.uint16) | (tl.load(RAW + base + 209).to(tl.uint16) << 8)
+        d = tl.cast(d_bits, tl.float16, bitcast=True).to(tl.float32)
+        w = d * scale.to(tl.float32) * quant.to(tl.float32)
+        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
+        acc += tl.sum(xv * w[None, :], axis=1)
     tl.store(Y + mi * N + ni, acc, mi < M)
 
 def emit(v):
@@ -63,7 +66,7 @@ def main():
         y_gpu = torch.empty((TOKEN_ROWS, OUT_ROWS), device="cuda", dtype=torch.float32)
         torch.cuda.reset_peak_memory_stats()
         start = time.perf_counter()
-        _q6k_fused_gemm[(OUT_ROWS, nb)](raw_gpu, x_gpu, y_gpu, nb, k_size, OUT_ROWS, TOKEN_ROWS, num_warps=4)
+        _q6k_fused_gemm[(OUT_ROWS,)](raw_gpu, x_gpu, y_gpu, nb, k_size, OUT_ROWS, TOKEN_ROWS, num_warps=4)
         torch.cuda.synchronize()
         elapsed = time.perf_counter() - start
         err = (y_gpu.cpu() - expected).abs()
