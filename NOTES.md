@@ -436,3 +436,12 @@ These rules are instructions to the assistant working on this repository. They a
 - Q6_K (`4 × 128 × 7,168`): max absolute error `9.5367432e-6`, RMSE `2.1265080e-6`, median warmed launch `0.000130 s`, peak allocated VRAM `0.83 MiB`.
 - Both passed the `2e-4` maximum-error threshold. These are warmed launch measurements for this small token batch and 128-row slice, not end-to-end model timings.
 - Added `debug/14_fused_gemm_token_scaling.py`, expanding the activation batch to 64 tokens while retaining 128 output rows, to test whether the per-output-row/per-four-token launch strategy scales cleanly. Stage 14 is awaiting user execution.
+
+
+## Stage 14 result and Stage 15 handoff (2026-12-13)
+
+- [x] Stage 14 validated the 64-token activation batch for both fused kernels on GTX 1650 (SM75), retaining 128 output rows and five warmed launches.
+- Q4_K (`64 × 128 × 5,376`): max absolute error `2.0265579e-6`, RMSE `3.3951036e-7`, median warmed launch `0.000938 s`, peak allocated VRAM `1.71 MiB`.
+- Q6_K (`64 × 128 × 7,168`): max absolute error `1.0490417e-5`, RMSE `2.0587004e-6`, median warmed launch `0.001106 s`, peak allocated VRAM `2.50 MiB`.
+- Both passed the `2e-4` maximum-error threshold. From 4 to 64 tokens, warmed launch time rose about 9.9× for Q4_K and 8.5× for Q6_K, while peak allocated VRAM remained below 3 MiB. These are bounded prototype timings, not full-model throughput.
+- Added `debug/15_full_output_row_gemm.py`: 64 tokens, all 256 output rows for the selected Q4_K projection, and 512 output rows for the selected Q6_K projection. Stage 15 is awaiting user execution.
