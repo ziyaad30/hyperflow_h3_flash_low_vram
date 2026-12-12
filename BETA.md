@@ -1,9 +1,11 @@
 # Beta Status
 
 ## Current stage
-**Stage 6 — Q6_K decoder correction and parity rerun**
+**Stage 7 — bounded CUDA linear smoke**
 
-Q4_K custom decoding passed exactly. The first Q6_K comparison exposed a scale-index offset bug in the second 128-value half of each 256-value block. The correction is pushed and awaiting rerun.
+Stage 6 passed: independent NumPy Q4_K and Q6_K decoders both match the installed GGUF reference exactly on selected real checkpoint tensors (max absolute error 0; RMSE 0). The Q6_K second-half scale offset was corrected and the full comparison rerun passed.
+
+Stage 7 script debug/07_cuda_linear_smoke.py is pushed and awaiting execution. It uses small real packed tensor slices only (32 rows × 4 quant blocks, 1,024 input features), then compares CPU and CUDA F.linear. It does not load full weights onto the GPU.
 
 ## Confirmed environment
 - Python 3.12.12; PyTorch 2.9.0+cu126; Triton 3.2.0; safetensors 0.8.0; gguf installed.
@@ -17,15 +19,13 @@ Q4_K custom decoding passed exactly. The first Q6_K comparison exposed a scale-i
 
 ## Quantization validation
 - GGUF reference decoding passed for real Q4_K/Q6_K tensors with exact element counts and finite float32 values.
-- Stage 5 CPU NumPy matmul vs PyTorch `F.linear` passed: Q4_K max absolute error 1.073e-6; Q6_K 6.676e-6.
-- Stage 6 custom Q4_K decoder matches reference exactly: max absolute error 0, RMSE 0.
-- Initial custom Q6_K decoder mismatch: max absolute error 2.23695, RMSE 0.08294. Root cause: second 128-value half reused the first half's scale indices.
-- Fix now uses a scale base offset of 8 for the second 128-value half. Corrected Q6_K test is awaiting rerun.
+- Stage 5 CPU NumPy matmul vs PyTorch F.linear passed: Q4_K max absolute error 1.073e-6; Q6_K 6.676e-6.
+- Stage 6 independent Q4_K and Q6_K decoders both match reference exactly: max absolute error 0; RMSE 0 for each tested full matrix.
 
-## Current diagnostic
-- `debug/06_custom_quant_decode.py` — corrected and pushed; awaiting rerun.
-- CPU-only full-tensor comparison against GGUF reference; no GPU or disk writes.
-- Do not advance to GPU kernels until Q6_K parity passes.
+## Current diagnostics
+- debug/06_custom_quant_decode.py — passed exact CPU parity for both quant formats.
+- debug/07_cuda_linear_smoke.py — pushed; awaiting CUDA execution result.
+- Stage 7 is a bounded CUDA baseline only. Do not claim a custom Triton quantized kernel is implemented or validated yet.
 
 ## Mandatory assistant workflow rules
 - **AUTOMATICALLY PROCEED:** Analyse each supplied test result and push the next logical test without waiting for the user to say NEXT or proceed.
@@ -39,4 +39,5 @@ Q4_K custom decoding passed exactly. The first Q6_K comparison exposed a scale-i
 
 ## Test log
 - 2026-12-13: Stages 0–5 passed.
-- 2026-12-13: Stage 6 Q4_K exact parity passed; initial Q6_K failed due to scale-group offset; fix pushed, awaiting rerun.
+- 2026-12-13: Stage 6 Q4_K and Q6_K independent decoder parity passed exactly.
+- 2026-12-13: Stage 7 bounded CUDA linear smoke pushed; awaiting user result.
