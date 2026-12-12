@@ -352,7 +352,8 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Stage 6 independent CPU Q4_K and Q6_K decoders both match the GGUF reference exactly on the selected real tensors (max absolute error 0; RMSE 0).
 - [x] Stage 7 bounded CUDA F.linear smoke passed on NVIDIA GTX 1650. Q4_K max CPU/CUDA error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This only validates CUDA execution against CPU using reference-dequantized sample weights; it is not a custom quantized kernel.
 - [x] Stage 8 Triton SM75 compile/launch passed: 4096 elements, max absolute error 0.0.
-- [ ] Stage 9 real-checkpoint Triton Q4_K block decoder parity is pushed and awaiting the user's result.
+- [x] Stage 9 real-checkpoint Triton Q4_K decoder passed: 32 blocks / 8,192 values, max absolute error 0, RMSE 0; peak allocated VRAM 0.13 MiB.
+- [ ] Stage 10 real-checkpoint Triton Q6_K block decoder parity is pushed and awaiting the user's result.
 
 
 ## Stage 8 completion (2026-12-13)
@@ -367,3 +368,10 @@ These rules are instructions to the assistant working on this repository. They a
 - Added `debug/09_triton_q4k_decode.py`: decodes 32 real Q4_K blocks (8,192 weights) directly in a Triton kernel on SM75 and compares every output against the installed GGUF reference decoder.
 - The test is deliberately bounded; it does not load a full tensor/model into VRAM. It reports max error, RMSE, kernel time and peak allocated VRAM in compact JSON.
 - Stage 9 is awaiting user execution. Do not claim the custom Q4_K Triton decoder is validated until the supplied result passes. Q6_K Triton decode follows after Q4_K parity is established.
+
+
+## Stage 9 result and Stage 10 handoff (2026-12-13)
+
+- [x] Triton Q4_K block decoder exactly matches the installed GGUF reference on 32 real blocks (8,192 values); max absolute error 0 and RMSE 0. Peak allocated VRAM was 0.13 MiB.
+- Added `debug/10_triton_q6k_decode.py`: decodes 32 real Q6_K blocks (8,192 values) in Triton and compares element-for-element against `gguf.quants.dequantize`.
+- [ ] Stage 10 is awaiting the user's result. Only after Q6_K parity passes should work proceed to fused Q4_K/Q6_K quantized GEMM.
