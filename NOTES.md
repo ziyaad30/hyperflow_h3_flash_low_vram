@@ -194,3 +194,18 @@ Primary reference inspected:
 - User is downloading the selected FL2VA Q4_K_M GGUF. The first environment test does not require the model file.
 - Next user action: pull the repository, activate `wan_312_triton32`, run `python debug/00_environment_check.py`, and paste its compact JSON output.
 - Next assistant action after receiving output: record the verified environment, then push the GGUF metadata/tensor inventory diagnostic. Do not skip ahead to transformer implementation.
+
+
+## Stage 0 result — local environment diagnostic
+
+- User ran `debug/00_environment_check.py` successfully on Windows 11.
+- Confirmed Python 3.12.12, PyTorch 2.9.0+cu126, Triton 3.2.0, safetensors 0.8.0, gguf installed, psutil 7.2.1.
+- CUDA 12.6 is available on NVIDIA GeForce GTX 1650, compute capability 7.5, 4.0 GiB VRAM; driver reported 610.88.
+- Stage 0 environment check is complete. The FL2VA GGUF download is still in progress; no checkpoint inspection has been run yet.
+
+## Stage 1 diagnostic added
+
+- `debug/01_gguf_inspect.py` is a read-only GGUF inventory script. It reports selected metadata, tensor count, quantization-type counts, detected layer indices, factorised tensor names, endpoint tensor names and a focused tensor sample.
+- It uses the `gguf` reader in read-only mode and does not move weights to CUDA or write diagnostic files.
+- Run after the download completes: `python debug/01_gguf_inspect.py` (or pass the full GGUF path).
+- `--all-tensors` is available for a complete tensor manifest; use only if needed because output will be large.
