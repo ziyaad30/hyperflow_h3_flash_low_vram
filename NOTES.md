@@ -617,3 +617,11 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `1.0681152e-4`, RMSE `8.6972805e-6`, median warmed kernel time `8.575375 s`, peak allocated VRAM `652.59 MiB`; passed the `2e-4` tolerance.
 - Compared with Stage 33 at 2,048 tokens (4.253828 s, 386.59 MiB), doubling tokens produced approximately 2.02× runtime and +266.00 MiB peak allocation. RMSE remains stable.
 - Added `debug/36_full_mlp_fc2_4096_tokens.py` to test complete Q6_K MLP `fc2` [14,336, 5,376] at 4,096 tokens. Stage 36 is pushed and awaiting user execution.
+
+
+## Stage 36 result and Stage 37 handoff (2026-12-13)
+
+- [x] Stage 36 passed on GTX 1650 (SM75): complete Q6_K MLP `fc2` projection `blocks.0.mlp.fc2.weight`, logical shape [14,336, 5,376], at 4,096 tokens.
+- Max absolute error `2.6702881e-5`, RMSE `3.0649865e-6`, median warmed kernel time `4.278631 s`, peak allocated VRAM `368.29 MiB`; passed the `2e-4` tolerance.
+- Compared with Stage 34 at 2,048 tokens (2.131064 s, 214.29 MiB), doubling tokens produced approximately 2.01× runtime and +154.00 MiB peak allocation. Accuracy remains stable.
+- Added `debug/37_full_q6k_mlp_fc1_8192_tokens.py` to extend the complete Q6_K MLP `fc1` [5,376, 28,672] projection to 8,192 tokens. Stage 37 is pushed and awaiting user execution.
