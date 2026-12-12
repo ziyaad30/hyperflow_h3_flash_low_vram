@@ -318,3 +318,10 @@ These rules are instructions to the assistant working on this repository. They a
 - `debug/06_custom_quant_decode.py` pushed. It implements Q4_K and Q6_K block unpacking in NumPy and compares the resulting full selected matrices elementwise with the installed GGUF reference decoder.
 - Checks elementwise tolerance, RMSE, maximum absolute error, finite values and decode time. CPU only; no writes.
 - Decoder layout follows the GGML Q4_K/Q6_K block layouts; this remains experimental until the user's result confirms parity.
+## Stage 6 — independent decoder first result (2026-12-13)
+
+- [x] Custom Q4_K decoder exactly matches the GGUF reference on the selected real tensor: max absolute error 0, RMSE 0.
+- [ ] Initial Q6_K comparison failed: max absolute error 2.23695, RMSE 0.08294.
+- [x] Root cause identified from the GGML Q6_K reference layout: the scale index advances by 8 for the second 128-value half of each 256-value block. The initial NumPy decoder reused the first half's scale indices.
+- [x] Corrected `debug/06_custom_quant_decode.py` to apply `scale_base = n // 16` to all four scale lookups. Fix pushed; Q6_K parity is awaiting rerun.
+- [ ] Do not proceed to GPU kernels until the corrected Q6_K decoder passes.
