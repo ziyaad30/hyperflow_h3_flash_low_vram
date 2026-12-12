@@ -353,7 +353,7 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Stage 7 bounded CUDA F.linear smoke passed on NVIDIA GTX 1650. Q4_K max CPU/CUDA error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB. This only validates CUDA execution against CPU using reference-dequantized sample weights; it is not a custom quantized kernel.
 - [x] Stage 8 Triton SM75 compile/launch passed: 4096 elements, max absolute error 0.0.
 - [x] Stage 9 real-checkpoint Triton Q4_K decoder passed: 32 blocks / 8,192 values, max absolute error 0, RMSE 0; peak allocated VRAM 0.13 MiB.
-- [ ] Stage 10 real-checkpoint Triton Q6_K block decoder parity is pushed and awaiting the user's result.
+- [x] Stage 10 real-checkpoint Triton Q6_K decoder passed exactly: 32 blocks / 8,192 values, max error 0, RMSE 0, peak allocated VRAM 0.13 MiB.
 
 
 ## Stage 8 completion (2026-12-13)
@@ -392,3 +392,10 @@ These rules are instructions to the assistant working on this repository. They a
 - Apache-2.0 applies to the reference repository's code, **not automatically to model weights**. The reference project's notices state that MiniMax-H3 FL2VA/REF2VA weights and GGUF quantizations are distributed separately under the MiniMax H3 Community License Agreement. Treat model weights and checkpoints under their own applicable license; never describe them as Apache-2.0.
 - Keep the standalone engine's own original implementation and any third-party-derived portions clearly distinguished. Before release, audit source provenance, copyright notices, dependencies, bundled assets, and model/adapter licenses.
 - Reference license sources: https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/LICENSE and https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/THIRD_PARTY_NOTICES.md.
+
+
+## Stage 11 handoff (2026-12-13)
+
+- Added `debug/11_triton_q4k_fused_gemm.py` to fuse Q4_K block decoding directly into a small Triton matrix multiplication using 16 real output rows, 5,376 input features, and 4 input tokens.
+- The result is compared against `gguf.quants.dequantize` followed by PyTorch `F.linear`; output tolerance is 2e-4. The test reports max error, RMSE, kernel time, and peak allocated VRAM.
+- [ ] Stage 11 is pushed and awaiting the user's result. This is a correctness prototype, not yet a performance claim or production GEMM.
