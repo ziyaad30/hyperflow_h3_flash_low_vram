@@ -306,3 +306,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - `debug/05_quant_reference_matmul.py` pushed. It uses deterministic CPU inputs and compares NumPy matrix multiplication with `torch.nn.functional.linear` using each decoded real Q4_K/Q6_K tensor.
 - Checks decoded weight orientation, output shapes and numerical agreement. It does not claim independent quant decoding; both paths intentionally consume the same trusted reference-decoded weights.
+## Stage 5 — CPU reference linear/matmul results (2026-12-13)
+
+- [x] NumPy `x @ W.T` and PyTorch `F.linear(x,W)` agree for both decoded real tensors using deterministic CPU inputs.
+- [x] Q4_K: weight [256,5376], output [3,256], max absolute error 1.073e-6.
+- [x] Q6_K: weight [5376,7168], output [3,5376], max absolute error 6.676e-6. The reported max relative error is larger near outputs close to zero; absolute error remains small and the allclose check passed.
+- [x] Confirms decoded orientation and PyTorch linear semantics for these selected matrices. It does not test an independent quant decoder.
+
+## Stage 6 — independent CPU Q4_K/Q6_K decoder
+
+- `debug/06_custom_quant_decode.py` pushed. It implements Q4_K and Q6_K block unpacking in NumPy and compares the resulting full selected matrices elementwise with the installed GGUF reference decoder.
+- Checks elementwise tolerance, RMSE, maximum absolute error, finite values and decode time. CPU only; no writes.
+- Decoder layout follows the GGML Q4_K/Q6_K block layouts; this remains experimental until the user's result confirms parity.
