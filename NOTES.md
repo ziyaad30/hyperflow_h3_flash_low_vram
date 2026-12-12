@@ -688,12 +688,18 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `4.2915344e-6`; RMSE `5.0635435e-7`; median warmed kernel `0.524163 s`; peak allocated VRAM `352.74 MiB`.
 - Passed the `2e-4` tolerance with substantial margin. This validates the complete Q4_K factorised K down projection at the same token scale as the Q6_K QKV and MLP tests.
 
-## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: PASS
+## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: INVALID INITIAL PASS; CORRECTED TEST AWAITING
 
-- `blocks.10.attn.q_proj.down.weight` passed at `[256, 10,752]` on GTX 1650 (SM75): max absolute error `9.5367432e-6`, RMSE `5.7303089e-7`, median warmed kernel `1.033909 s`, peak allocated VRAM `689.48 MiB`.
-- The initial attempt exposed an incorrect assumed width. GGUF packed payload size established 10,752 input features (`256 × 42 × 144` bytes); the corrected script now validates payload size before reshape. The corrected full Q4_K Triton GEMM passed the `2e-4` tolerance.
+- The first successful run reported logical `[256, 10,752]`, max error `9.5367432e-6`, RMSE `5.7303089e-7`, median `1.033909 s`, peak VRAM `689.48 MiB`. This result is **not accepted**: Stage 44 metadata confirms the stored GGUF tensor dimensions are `[5376, 512]`, which map to logical PyTorch weight `[512, 5376]`. Matching total element/byte count did not validate the incorrect reshape or quant-block ordering.
+- Corrected `debug/43_full_q4k_q_down_16384_tokens.py` to use all 512 output rows and 5,376 input features, with expected packed size derived from that real shape. Awaiting a fresh local run; the earlier numerical result is retained only as an invalid-layout diagnostic.
 
 ## Stage 44 — inspect factorised attention tensor layouts: AWAITING TEST
 
 - Added `debug/44_inspect_factorised_attention_layouts.py` to report the GGUF shapes, quant types, and packed byte counts for block 10 Q/K/V down and up projection tensors.
 - This is a metadata-only inspection (no CUDA allocation or kernel launch). Its output will determine the next valid projection test rather than assuming Q/K/V share dimensions.
+
+
+## Stage 44 — factorised attention tensor layout inspection: PASS
+
+- User-supplied GGUF metadata confirms Q down `[5376,512]` (logical `[512,5376]`, 1,548,288 packed bytes), Q up `[512,7168]`; K down `[5376,256]` (logical `[256,5376]`, 774,144 bytes), K up `[256,7168]`; V down `[5376,512]` (logical `[512,5376]`, 1,548,288 bytes), V up `[512,7168]`. All six are quant type 12 (Q4_K); no expected tensors are missing.
+- This establishes distinct Q/V rank 512 and K rank 256. The Q/V down matrices must not be tested using K's 256-row dimensions.
