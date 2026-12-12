@@ -3,6 +3,7 @@
 from __future__ import annotations
 import json, time
 from pathlib import Path
+import numpy as np
 
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TARGETS = {'Q4_K':'blocks.10.attn.k_proj.down.weight','Q6_K':'blocks.0.attn.out_proj.weight'}
@@ -56,7 +57,6 @@ def decode_q6(raw, rows, cols):
 def main():
     if not GGUF_PATH.is_file(): emit({'status':'waiting_for_gguf','file':GGUF_PATH.name}); return 2
     try:
-        import numpy as np
         from gguf import GGUFReader
         from gguf.quants import dequantize
         reader=GGUFReader(str(GGUF_PATH),mode='r')
