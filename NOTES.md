@@ -292,3 +292,17 @@ These rules are instructions to the assistant working on this repository. They a
 - `debug/04_quant_cpu_decode.py` pushed. It decodes the same bounded Q4_K and Q6_K samples with the installed GGUF reference function on CPU.
 - Checks decoded element count against logical tensor shape and verifies all values are finite; reports compact numeric statistics and elapsed decode time.
 - This validates reference decoding and tensor sizing, not yet an independent custom decoder or GEMM implementation.
+## Stage 4 — CPU quant decode results (2026-12-13)
+
+- [x] Real Q4_K sample decoded successfully: logical GGUF shape [5376,256], NumPy decoded shape [256,5376], 1,376,256 finite float32 values; decode 0.017 s.
+- [x] Real Q6_K sample decoded successfully: logical GGUF shape [7168,5376], NumPy decoded shape [5376,7168], 38,535,168 finite float32 values; decode 0.319 s.
+- [x] Both decoded element counts exactly match their logical tensor element counts.
+- [x] Q4_K stats: min -0.2650795, max 0.2611291, mean -3.5783e-5, std 0.0236623.
+- [x] Q6_K stats: min -1.5878906, max 1.8391113, mean 1.6449e-5, std 0.0809214.
+- [x] Important orientation finding: GGUF tensor shape is reversed relative to the 2D NumPy array returned by `dequantize`; the decoded arrays have conventional PyTorch linear weight shape [out_features,in_features] for these samples.
+- [ ] This validates the installed reference decoder only; our own decoder and GPU kernels remain unimplemented/unvalidated.
+
+## Stage 5 — reference linear/matmul orientation test
+
+- `debug/05_quant_reference_matmul.py` pushed. It uses deterministic CPU inputs and compares NumPy matrix multiplication with `torch.nn.functional.linear` using each decoded real Q4_K/Q6_K tensor.
+- Checks decoded weight orientation, output shapes and numerical agreement. It does not claim independent quant decoding; both paths intentionally consume the same trusted reference-decoded weights.
