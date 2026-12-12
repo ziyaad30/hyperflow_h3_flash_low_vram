@@ -688,7 +688,8 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `4.2915344e-6`; RMSE `5.0635435e-7`; median warmed kernel `0.524163 s`; peak allocated VRAM `352.74 MiB`.
 - Passed the `2e-4` tolerance with substantial margin. This validates the complete Q4_K factorised K down projection at the same token scale as the Q6_K QKV and MLP tests.
 
-## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: AWAITING TEST
+## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: CORRECTED / AWAITING TEST
 
-- Added `debug/43_full_q4k_q_down_16384_tokens.py` to validate `blocks.10.attn.q_proj.down.weight` [256, 5,376] at 16,384 tokens.
-- Same real-checkpoint Q4_K fused Triton GEMM, five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, and compact one-line JSON.
+- The first run stopped before CUDA execution: its assumed input width of 5,376 produced an invalid reshape. The GGUF tensor contains 1,548,288 packed bytes, exactly `256 × 42 × 144`, establishing 256 output rows and 10,752 Q4_K input features.
+- Corrected `debug/43_full_q4k_q_down_16384_tokens.py` to use 10,752 input features and added a payload-size preflight check before reshape/dequantization.
+- The corrected run retains GGUF reference dequantization + PyTorch `F.linear`, five warmed repeats, and `2e-4` tolerance. Awaiting the corrected hardware result; no kernel pass is claimed yet.
