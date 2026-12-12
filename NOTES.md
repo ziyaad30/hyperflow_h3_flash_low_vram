@@ -325,3 +325,16 @@ These rules are instructions to the assistant working on this repository. They a
 - [x] Root cause identified from the GGML Q6_K reference layout: the scale index advances by 8 for the second 128-value half of each 256-value block. The initial NumPy decoder reused the first half's scale indices.
 - [x] Corrected `debug/06_custom_quant_decode.py` to apply `scale_base = n // 16` to all four scale lookups. Fix pushed; Q6_K parity is awaiting rerun.
 - [ ] Do not proceed to GPU kernels until the corrected Q6_K decoder passes.
+
+## Stage 6 — independent decoder final result (2026-12-13)
+
+- [x] Q4_K custom decoder matches the installed GGUF reference exactly on the selected real tensor: 1,376,256 elements; max absolute error 0; RMSE 0.
+- [x] Q6_K custom decoder matches the installed GGUF reference exactly on the selected real tensor: 38,535,168 elements; max absolute error 0; RMSE 0.
+- [x] Stage 6 passes. Both independent CPU decoders are elementwise exact for their tested real checkpoint tensors.
+
+## Stage 7 — bounded CUDA linear smoke
+
+- [x] debug/07_cuda_linear_smoke.py pushed. It samples 32 rows × 4 quant blocks (1,024 input features) from each real Q4_K/Q6_K tensor, dequantizes only those packed slices with the GGUF reference, and compares CPU F.linear with CUDA F.linear.
+- [x] The test reports device, peak allocated VRAM, transfer/compute times, shapes and max absolute error. It uses no full-tensor GPU allocation and performs no disk writes.
+- [ ] Stage 7 is awaiting the user's execution result. This is a CUDA execution baseline, not yet a custom Triton quantized kernel.
+- [ ] Next: after Stage 7 passes, implement and validate a small Triton quantized decode/GEMM kernel against this trusted baseline before scaling up.
