@@ -249,8 +249,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 - `blocks.10.attn.k_proj.down.weight` [256, 5,376] passed on GTX 1650 (SM75): max abs error `4.2915344e-6`, RMSE `5.0635435e-7`, median warmed kernel `0.524163 s`, peak allocated VRAM `352.74 MiB`.
 - Within the `2e-4` tolerance. Q4_K factorised K down projection validated at 16,384 tokens.
 
-## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: CORRECTED / AWAITING TEST
+## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: PASS
 
-- The first run stopped before CUDA execution: its assumed input width of 5,376 produced an invalid reshape. The GGUF tensor contains 1,548,288 packed bytes, exactly `256 × 42 × 144`, establishing 256 output rows and 10,752 Q4_K input features.
-- Corrected `debug/43_full_q4k_q_down_16384_tokens.py` to use 10,752 input features and added a payload-size preflight check before reshape/dequantization.
-- The corrected run retains GGUF reference dequantization + PyTorch `F.linear`, five warmed repeats, and `2e-4` tolerance. Awaiting the corrected hardware result; no kernel pass is claimed yet.
+- `blocks.10.attn.q_proj.down.weight` passed at `[256, 10,752]` on GTX 1650 (SM75): max absolute error `9.5367432e-6`, RMSE `5.7303089e-7`, median warmed kernel `1.033909 s`, peak allocated VRAM `689.48 MiB`.
+- The initial attempt exposed an incorrect assumed width. GGUF packed payload size established 10,752 input features (`256 × 42 × 144` bytes); the corrected script now validates payload size before reshape. The corrected full Q4_K Triton GEMM passed the `2e-4` tolerance.
+
+## Stage 44 — inspect factorised attention tensor layouts: AWAITING TEST
+
+- Added `debug/44_inspect_factorised_attention_layouts.py` to report the GGUF shapes, quant types, and packed byte counts for block 10 Q/K/V down and up projection tensors.
+- This is a metadata-only inspection (no CUDA allocation or kernel launch). Its output will determine the next valid projection test rather than assuming Q/K/V share dimensions.
