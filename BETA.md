@@ -1,9 +1,9 @@
 # Beta Status
 
 ## Current stage
-**Stage 4 — CPU Q4_K/Q6_K decode validation**
+**Stage 5 — reference linear/matmul orientation test**
 
-Stages 0–3 diagnostics have completed successfully. Stage 4 script is pushed and awaiting the local IDE result.
+Stages 0–4 diagnostics have passed. Stage 5 CPU test is pushed and awaiting the local IDE result.
 
 ## Confirmed environment
 - Python 3.12.12; PyTorch 2.9.0+cu126; Triton 3.2.0; safetensors 0.8.0; gguf installed.
@@ -15,19 +15,18 @@ Stages 0–3 diagnostics have completed successfully. Stage 4 script is pushed a
 - Metadata keys: `GGUF.version`, `GGUF.tensor_count`, `GGUF.kv_count`.
 - Attention: Q4_K 182, Q6_K 14, BF16 94. MLP: Q6_K 69, Q4_K 59. AdaLN and norms are BF16.
 - Factorised Q/K/V/output and MLP projections are present; ranks/shapes vary by projection.
-- Non-block modules include token_refiner, final_layer, endpoint_time_embedder, time_embedder, patch projections, condition_proj, rope and HyperFlow schedule/gate tensors.
 
-## Quant storage/API findings
+## Quant decode findings
 - Installed reference API: `gguf.quants.dequantize(data, qtype)`.
-- Q4_K sample `blocks.10.attn.k_proj.down.weight`: logical [5376,256], packed uint8 [256,3024], 774,144 bytes.
-- Q6_K sample `blocks.0.attn.out_proj.weight`: logical [7168,5376], packed uint8 [5376,5880], 31,610,880 bytes.
-- Both sample packed byte counts match their GGUF tensor byte counts.
-- Packed buffer dimensions are not logical weight dimensions; decoding must respect quant block packing.
+- Q4_K sample `blocks.10.attn.k_proj.down.weight`: GGUF shape [5376,256], packed uint8 [256,3024], decoded float32 [256,5376], 1,376,256 values, all finite; 0.017 s.
+- Q6_K sample `blocks.0.attn.out_proj.weight`: GGUF shape [7168,5376], packed uint8 [5376,5880], decoded float32 [5376,7168], 38,535,168 values, all finite; 0.319 s.
+- Decoded array orientation is reversed from the GGUF shape and matches PyTorch linear weight orientation [out_features,in_features] for these examples.
+- Reference decoding passed; no custom decoder or GPU kernel has been validated yet.
 
 ## Current diagnostic
-- `debug/04_quant_cpu_decode.py` — pushed; awaiting IDE run.
-- Decodes the two selected real checkpoint tensors with the installed GGUF CPU reference and checks element count and finite values. Reports bounded statistics only.
-- This is not yet an independent decoder or GPU GEMM validation.
+- `debug/05_quant_reference_matmul.py` — pushed; awaiting IDE run.
+- Deterministic CPU inputs compare NumPy `x @ W.T` against PyTorch `F.linear(x,W)`, checking orientation, shapes and numerical agreement for both quant types.
+- Both paths use the trusted GGUF-decoded weights. This validates the linear reference/orientation, not an independent quant decoder.
 
 ## Mandatory assistant workflow rules
 - **AUTOMATICALLY PROCEED:** Analyse each supplied test result and push the next logical test without waiting for the user to say NEXT or proceed.
@@ -44,4 +43,5 @@ Stages 0–3 diagnostics have completed successfully. Stage 4 script is pushed a
 - 2026-12-13: Stage 1 GGUF inventory passed.
 - 2026-12-13: Stage 2 metadata/layout diagnostic passed.
 - 2026-12-13: Stage 3 quant API and packed-buffer probe passed.
-- 2026-12-13: Stage 4 CPU quant decode validation pushed; awaiting result.
+- 2026-12-13: Stage 4 CPU Q4_K/Q6_K decode passed.
+- 2026-12-13: Stage 5 CPU reference linear/orientation test pushed; awaiting result.
