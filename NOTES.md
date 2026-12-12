@@ -57,3 +57,140 @@ Build a standalone, low-VRAM implementation of the actual HyperFlow H3 Flash **F
 - Make each debug script independently runnable from the repository root or by PyCharm.
 - Avoid unnecessary downloads; inspect files already present on the user's machine.
 - Do not overwrite these notes with temporary test output. Record durable findings in the appropriate sections.
+
+## Implementation approach: our own engine, Diffusers as a reference
+
+The HyperFlow project is built around Hugging Face Diffusers' `MiniMaxH3Transformer3DModel`, but this project must not depend on Diffusers at runtime. We will implement the required architecture and execution path ourselves in ordinary PyTorch plus custom Triton/CUDA kernels where measurements justify them. This follows the standalone-engine approach used for the Krea 2 work: inspect the reference implementation, understand tensor shapes and math, then implement and test our own modules.
+
+Primary reference inspected:
+- HyperFlow transformer: https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/src/hyperflow_h3_flash/transformer.py
+- The file explicitly states that its forward implementation is derived from Diffusers' `models/transformers/transformer_minimax_h3.py`.
+- HyperFlow project third-party notices: https://github.com/Video-Rebirth/hyperflow-h3-flash/blob/main/THIRD_PARTY_NOTICES.md
+- HyperFlow source is an architecture/algorithm reference only. Preserve applicable Apache-2.0 attribution and license notices when using or adapting code; do not copy code without checking the relevant notices.
+
+### What the inspected HyperFlow transformer tells us
+
+1. **Base model and configuration**
+   - Base architecture is MiniMax-H3's joint audio/video transformer.
+   - HyperFlow constructs the base transformer from config values such as attention heads, head dimension, hidden size, layer count, FFN size, video/audio channels, patch size, text dimension, RoPE settings and normalization epsilons.
+   - The constructor defaults are not authoritative for our checkpoint. Read the actual model config and GGUF metadata, then instantiate dimensions from those values.
+   - The reference exposes a transformer output containing both video and audio predictions.
+
+2. **Two-time conditioning is mandatory**
+   - Each model evaluation uses a current timestep `t` and endpoint timestep `r`; this is not an ordinary single-timestep H3 forward.
+   - HyperFlow adds an `endpoint_time_embedder` alongside the base `time_embedder`.
+   - Its embedding rule is `temb = emb_t + hyperflow_gate * (emb_r - emb_t)`; the inspected source default gate is 0.25, but read the actual config rather than hard-code it.
+   - The endpoint tensor must match the current timestep tensor shape. Missing endpoint conditioning is an error.
+   - The generation schedule must produce the correct `(t, r)` pairs and map each packed sequence row to its pair. We must inspect the schedule implementation and checkpoint config before implementing the sampler.
+
+3. **Dropped transformer blocks**
+   - Configured dropped block indices are replaced by identity operations. They have no block weights in the compressed model.
+   - Do not create/load missing weights for these blocks or shift the remaining block indices. Preserve original logical indices for GGUF and LoRA key mapping.
+   - Verify the dropped-block list from the actual checkpoint/config.
+
+4. **Factorised low-rank projections**
+   - Configured linears can be stored as `<logical_name>.down.weight` and `<logical_name>.up.weight`, representing `up(down(x))`.
+   - The reference zero-pads ranks to a multiple of 64 for aligned GEMMs; the zero padding does not change the mathematical function.
+   - Read each layer's actual rank and tensor dimensions from the checkpoint. Do not assume all low-rank layers share one rank.
+   - This factorisation is part of the compressed base model. It is distinct from optional user LoRA adapters. Keep the logical projection identity available so adapters can target the intended original layer.
+
+5. **Transformer forward data flow**
+   - Build rotary embeddings from 3-axis position IDs.
+   - Project video latent tokens with `proj_in`, audio latent tokens with `audio_proj_in`, and text context with `context_embedder`; pass text through the token refiner.
+   - Pack text, video and audio embeddings into one joint sequence using their respective index tensors.
+   - Compute two-time embeddings, then derive per-row AdaLN indices from timestep-pair indices and modality token tags.
+   - Run the retained transformer blocks over the packed sequence.
+   - Apply output normalization and split predictions back into video and audio streams using the original modality indices.
+   - Validate every input/output shape and index convention against the actual model config and the reference base transformer before coding the full forward pass.
+
+6. **Memory-bounding execution**
+   - HyperFlow chunks the feed-forward network along the token axis because the expanded SwiGLU activations are too large to materialize for long clips.
+   - Its optional block chunking computes token-wise normalization/modulation/projections in slices, while attention still operates over the full query/key/value sequence.
+   - These are optimization strategies, not changes to the model's intended math. Our implementation must compare chunked and unchunked outputs on small tensors before relying on chunking.
+   - Do not copy the reference chunk sizes as fixed limits. Benchmark suitable chunk sizes on the GTX 1650 and 16 GB RAM machine.
+
+7. **Quantization distinction**
+   - The inspected HyperFlow transformer optionally replaces selected linears with its own `int8_convrot` W8A8/Hadamard-rotated implementation.
+   - That is NOT our GGUF Q4_K_M/Q6_K execution path. Do not use their INT8 path as evidence that our GGUF tensors are loaded or computed correctly.
+   - Our loader must inspect each GGUF tensor's own quantization type, dimensions, layout and stored byte count. Implement and validate Q4_K/Q6_K decoding/GEMM independently; leave BF16/F32 and other tensor types on correct dtype paths.
+   - Any optimization must preserve a reference dequantized-matmul path for numerical comparisons.
+
+### LoRA design requirement
+
+- Support compatible MiniMax-H3 LoRA adapters as a first-class engine feature, not a late UI patch.
+- Keep the GGUF base weights immutable. Compute the adapter contribution separately and add it to the base logical projection result, with adapter scale/alpha handled according to the adapter format.
+- Support multiple adapters, per-adapter strengths, enable/disable, strength changes and unload.
+- Resolve adapter keys against the original logical projection names and dimensions. Correctly account for HyperFlow factorised base linears and dropped block indices; do not attach adapters to arbitrary `.down` or `.up` factors unless the adapter format explicitly defines that mapping.
+- Inspect actual available MiniMax-H3 LoRA files/formats before promising compatibility. Validate key mapping, rank, alpha, orientation, dtype and output numerics using small synthetic and real adapter tests.
+- The reference's `apply_lora_scale` decorator and `attention_kwargs` hook demonstrate a Diffusers-side scaling mechanism only; they do not establish compatibility with every standalone LoRA format.
+
+### Standalone implementation boundaries
+
+- No imports from `diffusers`, `hyperflow_h3_flash`, or ComfyUI in the production engine.
+- Reference code may be inspected and used to understand algorithms; our runtime owns its model classes, GGUF reader, tensor mapping, kernels, scheduler/step logic, conditioning and audio/video decode path.
+- Keep the implementation modular enough to test: GGUF metadata/tensor inventory; quant decode; linear/GEMM; embeddings and RoPE; individual transformer block; packed multimodal forward; two-time schedule; text conditioning; video/audio VAE; end-to-end generation.
+- Build no large integrated pipeline until its component contracts and tensor shapes are verified.
+- Use small synthetic tensors for mathematical tests, then checkpoint tensors, then progressively larger real shapes. Report max/mean error, dtype, elapsed time, peak VRAM and system RAM where relevant.
+- The user runs each pushed diagnostic locally and supplies the output. Never report local hardware tests as passed until that output is received.
+
+## Staged development plan
+
+**Stage 0 — Environment and assets**
+- Run `debug/00_environment_check.py`; record actual Python, PyTorch, CUDA, Triton, GPU and memory information.
+- Locate the downloaded FL2VA GGUF and identify existing text encoder, tokenizer, video VAE, audio VAE and config assets before requesting further downloads.
+
+**Stage 1 — Checkpoint forensics**
+- Add a compact GGUF inspection script: file integrity, metadata, tensor count, tensor names, dimensions, quant types, byte sizes and summary counts by type.
+- Compare actual metadata with the reported 47 retained blocks / 5376 hidden size / 42 heads / 128 head dimension and the reported projection shapes. Actual checkpoint wins over prior reports.
+- Identify all factorised layers, dropped blocks, endpoint embedder tensors, modality projections, output heads and normalization tensors.
+- No transformer implementation until this inventory is understood.
+
+**Stage 2 — Quantized tensor correctness**
+- Test GGUF parsing and tensor byte offsets without loading the entire model into VRAM.
+- Implement CPU/reference dequantization for every encountered quant type, beginning with Q4_K and Q6_K.
+- Compare decoded values against a trusted GGUF implementation or known-good reference.
+- Test matrix multiplication against dequantize-then-PyTorch matmul, first CPU then CUDA/Triton where supported.
+- Record error, throughput, peak VRAM and RAM. Keep a fallback reference path.
+
+**Stage 3 — Primitive model operations**
+- Validate dtype conversions, RMS/LayerNorm variants, RoPE, timestep embeddings, AdaLN modulation, low-rank linear execution, attention projections and SwiGLU.
+- Verify each operation against the reference equations and small PyTorch implementations.
+- Test chunked operations for numerical equivalence within documented tolerance.
+
+**Stage 4 — Transformer block and multimodal forward**
+- Reconstruct one retained block from actual tensor names/shapes; test each sub-operation before full block execution.
+- Add dropped-block identity behavior without changing original indices.
+- Implement packed text/video/audio token layout and modality index handling.
+- Implement two-time `(t, r)` conditioning and verify row-to-time-pair mapping.
+- Validate one block, then multiple blocks, then the complete transformer forward on small synthetic inputs.
+
+**Stage 5 — Conditioning, schedule and VAEs**
+- Inspect and implement the required Qwen3-VL text-conditioning path and tokenizer based on existing local assets and exact model requirements.
+- Reconstruct the HyperFlow two-time schedule and token/position construction from source/config.
+- Inspect video and audio VAE architectures/checkpoints independently; implement low-memory loading and decoding.
+- Preserve separate audio/video output and muxing.
+
+**Stage 6 — Generation and optimization**
+- Establish a minimal correct T2VA generation path before performance optimization.
+- Add CPU/GPU block streaming/offload and Triton kernels only after correctness baselines exist.
+- Measure SSD activity and avoid pathological reload patterns; keep VRAM/RAM bounded.
+- Test the default 512x288 at 24 FPS, then progressively test duration/frame geometry. User target is up to 20 seconds; published source examples indicate lower limits, so do not claim 20-second support until tested.
+- No hard-coded inference-step count or cap; reject zero steps only.
+
+**Stage 7 — LoRA and image conditioning**
+- Add and test MiniMax-H3 LoRA compatibility against real adapter files, including multiple adapters and independent strengths.
+- After the T2VA baseline is stable, implement FL2VA image conditioning (first frame / first-last frame as supported by the actual pipeline).
+- Do not let image conditioning or LoRA destabilize the baseline T2VA path.
+
+**Stage 8 — UI and beta**
+- Only after engine APIs and end-to-end generation are stable, add a small standalone UI.
+- Keep visible progress, elapsed time and abort behavior; do not leave the UI dead during multi-block work.
+- Keep configuration/path settings separate from engine internals.
+
+## Current status / immediate next action
+
+- Repository: `ziyaad30/hyperflow_h3_flash_low_vram`, default branch `main`.
+- Initial docs and `debug/00_environment_check.py` have been pushed.
+- User is downloading the selected FL2VA Q4_K_M GGUF. The first environment test does not require the model file.
+- Next user action: pull the repository, activate `wan_312_triton32`, run `python debug/00_environment_check.py`, and paste its compact JSON output.
+- Next assistant action after receiving output: record the verified environment, then push the GGUF metadata/tensor inventory diagnostic. Do not skip ahead to transformer implementation.
