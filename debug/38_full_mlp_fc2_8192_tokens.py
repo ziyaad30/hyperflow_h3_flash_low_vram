@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 38: complete MLP fc2 projection (14,336 × 5,376) at 256 tokens."""
+"""Stage 38: complete MLP fc2 projection (14,336 × 5,376) at 8,192 tokens."""
 from __future__ import annotations
 import json, time, statistics
 from pathlib import Path
