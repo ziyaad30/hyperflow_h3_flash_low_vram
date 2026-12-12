@@ -709,3 +709,14 @@ These rules are instructions to the assistant working on this repository. They a
 - Added `debug/45_full_q4k_v_down_16384_tokens.py` for `blocks.10.attn.v_proj.down.weight`, logical shape `[512, 5,376]`, confirmed by Stage 44 GGUF metadata.
 - Five warmed repeats, full 512 output rows, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON.
 - This checks V-down independently; Q/V rank 512 and K rank 256 must remain distinct in the loader and kernel metadata.
+
+## Stage 45 — full Q4_K factorised V-projection down matrix at 16,384 tokens: PASS
+
+- `blocks.10.attn.v_proj.down.weight`, logical shape `[512, 5,376]`, passed on GTX 1650 (SM75) at 16,384 tokens.
+- Max absolute error `7.6293945e-6`; RMSE `6.8402011e-7`; median warmed kernel `1.048097 s`; peak allocated VRAM `369.48 MiB`.
+- Passed the `2e-4` tolerance. Q, K and V factorised down projections now all have full-shape 16,384-token Triton parity tests: Q rank 512, K rank 256, V rank 512.
+
+## Stage 46 — full Q4_K factorised Q-projection up matrix at 16,384 tokens: AWAITING TEST
+
+- Next validate `blocks.10.attn.q_proj.up.weight`, logical shape `[7,168, 512]`, confirmed by Stage 44 GGUF metadata.
+- Five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON. This checks the up-projection separately from its down factor.
