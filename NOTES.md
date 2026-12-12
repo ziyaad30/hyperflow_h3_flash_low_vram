@@ -497,3 +497,11 @@ These rules are instructions to the assistant working on this repository. They a
 - Max absolute error `3.0517578e-5`, RMSE `4.0370110e-6`, median warmed kernel `0.033284 s`, peak allocated VRAM `92.33 MiB`; passed the `2e-4` tolerance.
 - This extends full-projection coverage to a 21,504-feature input width. It remains a projection-level benchmark, not end-to-end model throughput.
 - Added `debug/21_full_q6k_mlp_fc1_projection.py` to test a different model family: the complete Q6_K MLP `fc1` projection (`blocks.0.mlp.fc1.weight`, expected logical shape `[5,376, 28,672]`) at 4 tokens. The script checks tensor shape and quantization before launching. Stage 21 is awaiting user execution.
+
+
+## Stage 21 result and Stage 22 handoff (2026-12-13)
+
+- [x] Stage 21 passed on GTX 1650 (SM75): complete Q6_K MLP `fc1` projection `blocks.0.mlp.fc1.weight`, logical shape `[5,376, 28,672]`, at 4 tokens.
+- Max absolute error `6.1035156e-5`, RMSE `8.6657592e-6`, median warmed kernel `0.011183 s`, peak allocated VRAM `121.11 MiB`; passed the `2e-4` tolerance.
+- This validates the fused Q6_K kernel on the MLP expansion projection with 28,672 input features. Peak allocation is higher than the attention projections but remains bounded for this isolated test.
+- Added `debug/22_full_mlp_fc2_projection.py` to validate the full MLP `fc2` projection (`blocks.0.mlp.fc2.weight`, expected logical shape `[14,336, 5,376]`) at 4 tokens. It detects the tensor's actual Q4_K/Q6_K type and dispatches the matching fused kernel, checking shape and type before execution. Stage 22 is awaiting user execution.
