@@ -45,4 +45,5 @@ It is fine to refer to the user's Krea 2 repository periodically for proven memo
 ## Test log
 - 2026-12-13: Stages 0–5 passed.
 - 2026-12-13: Stage 6 Q4_K and Q6_K independent decoder parity passed exactly.
-- 2026-12-13: Stage 7 bounded CUDA linear smoke pushed; awaiting user result.
+- 2026-12-13: Stage 7 bounded CUDA linear smoke passed on GTX 1650 (Q4_K max error 2.3842e-7; Q6_K 1.5497e-6; peak allocated VRAM 8.27 MiB).
+- 2026-12-13: Stage 8 Triton SM75 compile/launch probe pushed; awaiting user result.
