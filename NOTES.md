@@ -680,3 +680,15 @@ These rules are instructions to the assistant working on this repository. They a
 - Added `debug/42_full_q4k_k_down_16384_tokens.py` to validate `blocks.10.attn.k_proj.down.weight`, logical shape [256, 5,376], at 16,384 tokens.
 - This extends the real-checkpoint Q4_K factorised projection test from Stage 17 to the same large token count used by the Q6_K tests.
 - Five warmed repeats; GGUF reference dequantization + PyTorch `F.linear`; `2e-4` tolerance; compact one-line JSON output.
+
+
+## Stage 42 — full Q4_K factorised K-projection down matrix at 16,384 tokens: PASS
+
+- `blocks.10.attn.k_proj.down.weight` [256, 5,376] passed on GTX 1650 (SM75) at 16,384 tokens.
+- Max absolute error `4.2915344e-6`; RMSE `5.0635435e-7`; median warmed kernel `0.524163 s`; peak allocated VRAM `352.74 MiB`.
+- Passed the `2e-4` tolerance with substantial margin. This validates the complete Q4_K factorised K down projection at the same token scale as the Q6_K QKV and MLP tests.
+
+## Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens: AWAITING TEST
+
+- Added `debug/43_full_q4k_q_down_16384_tokens.py` to validate `blocks.10.attn.q_proj.down.weight` [256, 5,376] at 16,384 tokens.
+- Same real-checkpoint Q4_K fused Triton GEMM, five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, and compact one-line JSON.
