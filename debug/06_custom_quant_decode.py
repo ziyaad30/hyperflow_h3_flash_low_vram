@@ -44,8 +44,6 @@ def decode_q6(raw, rows, cols):
                 qlo=ql[n//2:n//2+32]; qhi=ql[n//2+32:n//2+64]; h=qh[n//4:n//4+32]
                 for l in range(32):
                     si=l//16; hv=int(h[l]); a=int(qlo[l]); c=int(qhi[l])
-                    vals=((a&15)|((hv&3)<<4)-32, (c&15)|(((hv>>2)&3)<<4)-32,
-                          (a>>4)|(((hv>>4)&3)<<4)-32, (c>>4)|(((hv>>6)&3)<<4)-32)
                     # Parenthesize the signed 6-bit reconstruction before scaling.
                     vals=(((a&15)|((hv&3)<<4))-32,((c&15)|(((hv>>2)&3)<<4))-32,
                           ((a>>4)|(((hv>>4)&3)<<4))-32,((c>>4)|(((hv>>6)&3)<<4))-32)
