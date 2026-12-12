@@ -45,6 +45,7 @@ def locate_file(explicit: str | None) -> Path:
         raise FileNotFoundError(f"GGUF not found: {path}")
 
     candidates = [
+        Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models") / EXPECTED_NAME,
         Path(EXPECTED_NAME),
         Path("fl2va_gguf") / EXPECTED_NAME,
         Path("models") / EXPECTED_NAME,
