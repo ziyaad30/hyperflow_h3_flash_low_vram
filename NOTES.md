@@ -278,3 +278,17 @@ These rules are instructions to the assistant working on this repository. They a
 - `debug/03_quant_api_probe.py` pushed. It inspects the installed `gguf.quants` API and one raw packed Q4_K and Q6_K tensor buffer without decoding or moving weights to GPU.
 - Output is one compact JSON line with API signatures and raw buffer dtype/shape/byte counts/offsets.
 - Next after this probe: implement a CPU reference decode test using the installed GGUF quant implementation, then compare decoded values and matrix multiplication against an independent reference.
+## Stage 3 — quant API and packed-buffer findings (2026-12-13)
+
+- [x] Installed API exposes `gguf.quants.dequantize(data, qtype)`.
+- [x] Selected Q4_K tensor `blocks.10.attn.k_proj.down.weight`: logical shape [5376,256], packed uint8 shape [256,3024], 774,144 bytes.
+- [x] Selected Q6_K tensor `blocks.0.attn.out_proj.weight`: logical shape [7168,5376], packed uint8 shape [5376,5880], 31,610,880 bytes.
+- [x] Packed byte counts agree with GGUF tensor byte counts for both samples.
+- [x] Q4_K and Q6_K storage are exposed as uint8 packed rows. Do not assume `t.data.shape` equals logical tensor shape; quant blocks pack multiple values.
+- [ ] Numeric decode correctness remains unverified until Stage 4 result is supplied.
+
+## Stage 4 — CPU decode validation
+
+- `debug/04_quant_cpu_decode.py` pushed. It decodes the same bounded Q4_K and Q6_K samples with the installed GGUF reference function on CPU.
+- Checks decoded element count against logical tensor shape and verifies all values are finite; reports compact numeric statistics and elapsed decode time.
+- This validates reference decoding and tensor sizing, not yet an independent custom decoder or GEMM implementation.
