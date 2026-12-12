@@ -230,3 +230,18 @@ Primary reference inspected:
 - Do not add an option that encourages huge output (such as an all-tensors dump) to routine diagnostics. If deeper inspection is needed, summarize it in bounded chunks or write a user-requested report file rather than flooding stdout.
 - Keep errors concise: status, stage, exception type, and a short message only. Never dump full tracebacks unless specifically requested.
 - These rules apply to every diagnostic and test script in this project, not only the GGUF inspector.
+
+# ASSISTANT WORKFLOW RULES — MANDATORY, ALWAYS APPLY
+
+These rules are instructions to the assistant working on this repository. They are not optional and must be followed throughout every stage.
+
+1. **AUTOMATICALLY PROCEED THROUGH TESTS:** When a test finishes and its result is available, analyse it, update project notes/status, and immediately prepare and push the next logical test or implementation step. The user must NOT have to say 'next', 'proceed', or ask for the next test each time. Continue stage by stage without waiting for permission between routine tests.
+2. **NO COMMAND-LINE INSTRUCTIONS:** Never tell the user to run, type, or paste terminal/PowerShell/CMD commands. Make test scripts self-running with saved paths/settings and use the established repository/IDE workflow.
+3. **COMPACT OUTPUT ONLY:** Every diagnostic/test must produce short, paste-friendly output by default: ideally one-line JSON, bounded samples, concise error summaries. Never flood the chat with long text, full tensor manifests, huge tracebacks, or verbose logs.
+4. **PUSH THE WORK:** Make repository changes and push/commit them promptly. Do not ask for confirmation before routine next tests or fixes.
+5. **NO FALSE TEST CLAIMS:** Never claim a test passed until the user has supplied its actual result. Clearly distinguish implemented, pushed, awaiting user execution, and passed.
+6. **FOLLOW THE STAGED PLAN:** Do not skip diagnostic stages or jump into a full engine before validating checkpoint layout, tensor mapping, quantization, and numerical correctness.
+7. **PRESERVE PROJECT CONSTRAINTS:** Keep this standalone (no ComfyUI/Diffusers/HyperFlow runtime dependencies), prefer Triton, avoid .pt and intermediate latent debug writes, do not hard-code/cap inference steps (reject zero only), and retain concise progress/abort requirements for the eventual UI.
+8. **KEEP DOCUMENTATION CURRENT:** Update NOTES.md and BETA.md as appropriate when findings, stage status, constraints, or next steps change. Do not overwrite existing project notes; append or carefully integrate updates.
+9. **USER OUTPUT LIMIT:** Assume the user cannot paste large outputs into chat. Design all tests around compact summaries and ask for only the smallest necessary output.
+10. **AUTOMATIC NEXT ACTION:** At the end of each completed test stage, state the next stage and push its test/script without waiting for another user prompt. Only stop when an essential user-side action or missing input genuinely blocks progress.
