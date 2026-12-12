@@ -258,3 +258,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Added `debug/44_inspect_factorised_attention_layouts.py` to report the GGUF shapes, quant types, and packed byte counts for block 10 Q/K/V down and up projection tensors.
 - This is a metadata-only inspection (no CUDA allocation or kernel launch). Its output will determine the next valid projection test rather than assuming Q/K/V share dimensions.
+
+
+### Stage 43 — factorised Q-projection down GEMM: INVALID INITIAL LAYOUT; CORRECTED TEST AWAITING
+
+- The initial reported pass used `[256,10752]` and is invalidated by the later GGUF inventory. Correct logical shape is `[512,5376]`; Stage 43 script corrected to test all 512 output rows at 16,384 tokens. Awaiting rerun.
+
+### Stage 44 — factorised Q/K/V tensor layout inspection: PASS
+
+- Confirmed Q/V down rank 512 and K down rank 256. GGUF dimensions: Q down `[5376,512]`, Q up `[512,7168]`; K down `[5376,256]`, K up `[256,7168]`; V down `[5376,512]`, V up `[512,7168]`. All six tensors exist and are quant type 12 (Q4_K).
