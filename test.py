@@ -161,6 +161,7 @@ def main() -> int:
             # None selects official 4/6/8 grids; STEPS=1 uses the diagnostic interval above.
             sigma_sequence=SIGMA_SEQUENCE,
             seed=SEED,
+            video_decoder_backend="minimax",
             on_stage=on_stage,
             on_denoise_step=on_step,
             on_transformer_block=on_transformer_block,
