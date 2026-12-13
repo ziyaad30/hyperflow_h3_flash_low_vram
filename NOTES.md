@@ -1596,3 +1596,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - HyperFlow runtime/h3_video_decoder.py instead generated RoPE IDs for (time, height, width), used three rotary axes, and appended three-dimensional register-token IDs. This is a concrete decoder-geometry mismatch for the same LightVAE-Lite video decoder contract.
 - Changed HyperFlow's VAE tile preparation to use only 2D spatial coordinates (height, width), two-axis RoPE tables, and two-dimensional suffix IDs. Kept HyperFlow's own INT8 ConvRot weights, temporal chunking, tile geometry, and decoder implementation; no VAE code was copied wholesale.
 - Pushed as commit 5afd11c. Source-level correction only: the user's next decode must confirm whether tile boundaries are gone. Do not claim visual success until that test is reported.
+
+## Stage 136 — Flask demo application completed
+
+- Completed `demo_app.py` as a local standalone Flask interface for prompt, frame count, width/height, inference schedule, seed, attention backend, update mode, stochastic sampling, working-set trim cadence, optional first/last image conditioning, and MP4 filename.
+- Added the missing Flask runtime dependency to `requirements.txt`.
+- Default test configuration is the user's requested prompt, 512×288, 39 frames, and one diagnostic denoising interval `(1.0, 0.0)`. The UI also offers the official 4/6/8-step schedules; those use their canonical grids.
+- Includes live elapsed time in HH:MM:SS, continuous transformer-block progress, stage messages, cancellation, and an in-page MP4 player. Outputs are saved under the repository's `videos/` folder.
+- This is an application/code integration update only. The Flask UI has not been run on the user's machine; the 512×288, 39-frame generation test remains pending.
