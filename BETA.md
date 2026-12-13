@@ -937,3 +937,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `runtime/h3_model_loader.py` for strict top-level GGUF tensor binding (time MLPs, input projections, final norm and output heads), using unique suffix matches and expected logical shapes.
 - Added `runtime/h3_streaming_runner.py` as the concrete one-block-at-a-time callback for the packed forward path.
 - Local GGUF binding is not yet verified. The first integrated invocation must confirm actual tensor suffixes, dtypes and the model's dropped-block metadata before claiming runtime readiness.
+
+
+## Stage 115 — FL2VA logical block map resolved
+
+- Official FL2VA configuration confirms 50 logical layers with blocks 6, 21 and 22 dropped, leaving 47 stored blocks.
+- The packed forward now defaults to that exact pruning map. Compact stored indices map sequentially to the retained logical positions.
+- This is specific to the FL2VA partition; it is not the ref2va mapping.
