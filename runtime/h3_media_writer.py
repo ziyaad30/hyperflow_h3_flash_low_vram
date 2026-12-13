@@ -38,10 +38,6 @@ def write_h3_mp4(
     height, width = int(video.shape[3]), int(video.shape[4])
     target_samples = int(round(frames / fps * sample_rate))
 
-    frames_rgb = (
-        video[0].detach().float().cpu().permute(1, 2, 3, 0)
-        .clamp(0, 1).mul(255).round().to(torch.uint8).contiguous().numpy()
-    )
     samples = audio[0].detach().float().cpu().transpose(0, 1).numpy()
     if samples.shape[0] < target_samples:
         samples = np.pad(samples, ((0, target_samples - samples.shape[0]), (0, 0)))
@@ -75,8 +71,13 @@ def write_h3_mp4(
             )
             try:
                 assert process.stdin is not None
-                for frame in frames_rgb:
-                    process.stdin.write(frame.tobytes())
+                for frame_index in range(frames):
+                    frame = (
+                        video[0, :, frame_index].detach().float().cpu()
+                        .permute(1, 2, 0).clamp(0, 1).mul(255)
+                        .round().to(torch.uint8).contiguous()
+                    )
+                    process.stdin.write(frame.numpy().tobytes())
                 process.stdin.close()
                 code = process.wait()
             except Exception:
