@@ -62,7 +62,7 @@ def denoise_h3_fl2va(
     sigma_sequence: Sequence[float] | torch.Tensor | None = None,
     stored_block_indices: Iterable[int] = range(47),
     dropped_blocks: Iterable[int] = (6, 21, 22),
-    attention_backend: str = "triton",
+    attention_backend: str = "sdpa",
     update_form: str = "blend",
     stochastic_sampling: bool = False,
     generator: torch.Generator | None = None,
