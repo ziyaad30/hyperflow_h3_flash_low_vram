@@ -1,10 +1,12 @@
 """H3 FL2VA request geometry and initial packed latent preparation."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import scalerack
 import torch
 from PIL import Image
 
@@ -105,6 +107,31 @@ def _open_rgb_image(source) -> Image.Image:
     raise TypeError("keyframes must be PIL images, image paths, RGB arrays or image tensors")
 
 
+def _scalerack_cover_crop(image: Image.Image, width: int, height: int) -> Image.Image:
+    """Scale with Scalerack, preserving aspect ratio, then centre-crop to canvas."""
+    if width <= 0 or height <= 0:
+        raise ValueError("keyframe width and height must be positive")
+    if image.size == (width, height):
+        return image
+
+    scale = max(width / image.width, height / image.height)
+    resized_width = max(width, math.ceil(image.width * scale))
+    resized_height = max(height, math.ceil(image.height * scale))
+    resized = scalerack.magic_kernel_sharp(
+        image,
+        width=resized_width,
+        height=resized_height,
+        version=2021,
+    )
+    if not isinstance(resized, Image.Image):
+        resized = Image.fromarray(np.asarray(resized))
+    resized = resized.convert("RGB")
+
+    left = (resized.width - width) // 2
+    top = (resized.height - height) // 2
+    return resized.crop((left, top, left + width, top + height))
+
+
 def prepare_h3_keyframes(
     *,
     image=None,
@@ -112,21 +139,16 @@ def prepare_h3_keyframes(
     width: int = 512,
     height: int = 288,
 ) -> tuple[tuple[Image.Image, ...], tuple[str, ...]]:
-    """Resize the first frame by stretch and the last frame by cover/crop."""
+    """Prepare keyframes with Scalerack magic_kernel_sharp and centre cropping."""
     prepared: list[Image.Image] = []
     anchors: list[str] = []
     if image is not None:
-        first = _open_rgb_image(image)
-        prepared.append(first.resize((width, height), Image.Resampling.LANCZOS))
+        first = _scalerack_cover_crop(_open_rgb_image(image), width, height)
+        prepared.append(first)
         anchors.append("first")
     if last_image is not None:
-        last = _open_rgb_image(last_image)
-        scale = max(width / last.width, height / last.height)
-        resized = last.resize((max(width, round(last.width * scale)),
-                               max(height, round(last.height * scale))), Image.Resampling.LANCZOS)
-        left = (resized.width - width) // 2
-        top = (resized.height - height) // 2
-        prepared.append(resized.crop((left, top, left + width, top + height)))
+        last = _scalerack_cover_crop(_open_rgb_image(last_image), width, height)
+        prepared.append(last)
         anchors.append("last")
     return tuple(prepared), tuple(anchors)
 
