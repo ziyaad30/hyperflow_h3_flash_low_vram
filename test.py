@@ -19,13 +19,16 @@ WIDTH = 256
 HEIGHT = 256
 STEPS = 4
 SEED = 1234
+# A one-step diagnostic is not an official quality schedule. When STEPS=1,
+# use one explicit interval so the full transformer path can still be exercised.
+SIGMA_SEQUENCE = (1.0, 0.0) if STEPS == 1 else None
 # User-adjustable host RAM working-set trim cadence (in completed blocks).
 # Try 4, 7, 10, or 14 and compare the trim reports; must be >= 1.
 TRIM_BLOCK_INTERVAL = 7
 # Keep test renders with this test project, not the model installation.
 # Change this path to choose another destination.
 OUTPUT_DIR = Path(__file__).resolve().parent / "videos"
-OUTPUT = OUTPUT_DIR / "smoke_22frames_4steps_256x256.mp4"
+OUTPUT = OUTPUT_DIR / f"smoke_22frames_{STEPS}steps_256x256.mp4"
 
 
 def report(event: str, **values) -> None:
@@ -74,7 +77,8 @@ def main() -> int:
             width=WIDTH,
             height=HEIGHT,
             num_inference_steps=STEPS,
-            # None selects the official canonical grid for STEPS (4/6/8).
+            # None selects official 4/6/8 grids; STEPS=1 uses the diagnostic interval above.
+            sigma_sequence=SIGMA_SEQUENCE,
             seed=SEED,
             on_stage=on_stage,
             on_denoise_step=on_step,
