@@ -1717,3 +1717,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Found a second major avoidable cost in `engine/generation.py`: `run_h3_packed_transformer()` called `project_modality_inputs(..., refine_text=...)` on every denoising step, so both quantized H3 token-refiner blocks were executed repeatedly on identical timestep-independent text context.
 - Added a generation-lifetime cache around the token-refiner callback. The first forward computes the refined context; subsequent denoising steps reuse the exact tensor. The context projection remains in its existing location, and video/audio projections, transformer math, schedules and sampler are unchanged.
 - This follows the Krea conditioning structure, where text fusion/refinement is completed once before the DiT denoising stack. Hardware speedup is not yet measured; the user's next generation is the validation.
+
+
+## Video decoder temporal RoPE shape correction
+
+- Fixed a video-decoder failure where spatial RoPE coordinates covered only `H*W` tokens while the decoder hidden sequence contained `T*H*W` tokens plus five learned/register suffix tokens.
+- The decoder uses spatial-only RoPE, so the `H*W` coordinate grid is now repeated for each temporal latent slice in `[T,H,W]` flattening order. A runtime assertion checks that RoPE and hidden token lengths agree before transformer blocks execute.
+- This addresses the reported 22-frame failure (`1797` versus `261` tokens) after denoising completed. The code change is pushed, but hardware validation is still required; do not treat decoding as verified until the user runs it.
