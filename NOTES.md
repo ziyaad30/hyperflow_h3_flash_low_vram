@@ -1189,3 +1189,24 @@ Final Stage 90 output confirms all 47 blocks, four layouts, and zero missing sha
 ### Stage 91 — generic projection loader added; local smoke pending
 
 Added `runtime/h3_block_loader.py`. It builds each block's dispatch from tensor presence, supports fused QKV, dense projections, and streamed factorized down/up linears without merging factors. Quantized matrices are decoded one projection at a time. Added `debug/91_generic_block_loader_smoke.py` to instantiate all 47 block descriptors and execute QKV/out/FC1/FC2 projections for representative fully-factorized, mixed, fused, and hybrid blocks (1, 2, 3, 46). Await the actual GTX 1650 result before treating runtime projection loading as validated.
+
+
+## 2026-12-13 — Stage 90 complete; transformer implementation begins
+
+- Corrected Stage 90 manifest passed on the local GGUF: all 47 blocks, four projection-layout families (29 fused/dense/dense/dense; 16 fully factorised; one factorised/factorised/factorised/dense; one fused/dense/dense/factorised), and no missing shared tensors.
+- The final rank census confirms genuinely variable per-projection ranks. Examples: block 1 Q/K/V 768/768/1024, output/FC1/FC2 1792/1792/2560; block 2 Q/K/V 1792 each, output 2304 and FC1 3328; block 4 Q/K/V 256/256/512, output 256, FC1 512, FC2 1024; block 46 factorised FC2 rank 3072. Never infer rank from block index or use one global rank.
+- Stage 90's first rank reads were corrected to use the GGUF down-projection rank axis. The final user-supplied manifest is the authoritative pass.
+- Stage 90 projection-case integration also passed: factorised block 1, mixed factorised/dense block 2, fused block 3, and hybrid block 46; 9.492 s and 596.28 MiB peak VRAM.
+- Added `engine/block_dispatch.py`: reusable checkpoint-driven descriptors for fused/factorised QKV and dense/factorised output/FC1/FC2 projections, with shape compatibility and shared-tensor validation. Q/K/V factor descriptors and individual ranks are retained rather than flattened into a guessed common rank.
+- Added `debug/91_checkpoint_block_dispatch.py` to validate the reusable dispatcher against the actual local GGUF. This is pushed but awaits local execution; do not mark Stage 91 passed until its JSON result arrives.
+
+### Full product roadmap — still required
+
+The target remains a complete standalone FL2VA generator, not a block-test suite:
+1. Full transformer: checkpoint-driven block stack, modality projections and token refiner, two-time embedding/AdaLN, 3-axis RoPE, joint noncausal attention, SwiGLU, output normalization/projections and video/audio split.
+2. Conditioning and pipeline: Qwen3-VL text conditioning, latent preparation, packed multimodal sequence/index construction, HyperFlow (t,r) schedule, iterative transformer evaluation and scheduler updates.
+3. Decoders and generation: video/audio VAE integration, muxed output, T2VA baseline, then image conditioning.
+4. Runtime: 4-GB-aware loading/offload/block streaming, memory-bounded MLP and attention, progress/abort, measured Triton kernels.
+5. LoRA: compatible adapter discovery, mapping to logical projections, scale/enable/unload and numerical validation.
+6. Validate actual end-to-end output, then resolution and duration scaling toward 512x288 at 24 FPS and up to 20 seconds. No duration or step support is claimed before tests.
+All runtime code remains standalone; no ComfyUI, Diffusers or HyperFlow imports.
