@@ -80,8 +80,12 @@ def _decode(ref: TensorRef, rows: int, cols: int,
     matrix = dequantize(raw, ref.tensor.tensor_type)
     if matrix.shape != (rows, cols):
         raise ValueError("decoded shape mismatch: " + ref.name)
-    return torch.from_numpy(np.asarray(matrix, dtype=np.float32).copy()).to(
-        device=device, dtype=dtype)
+    # Dequantization already returns a host matrix. Wrap that allocation
+    # directly instead of making a second full-size NumPy copy before H2D.
+    host_weight = torch.from_numpy(np.asarray(matrix, dtype=np.float32))
+    weight = host_weight.to(device=device, dtype=dtype)
+    del host_weight, matrix, raw
+    return weight
 
 
 def apply_linear(x: torch.Tensor, spec: LinearSpec) -> torch.Tensor:
