@@ -82,7 +82,7 @@ def update_generated_modalities(
     audio_timestep: float | torch.Tensor,
     num_condition_video_rows: int = 0,
     num_condition_audio_rows: int = 0,
-    update_form: str = "velocity",
+    update_form: str = "blend",
     stochastic_sampling: bool = False,
     video_generator: torch.Generator | None = None,
     audio_generator: torch.Generator | None = None,
