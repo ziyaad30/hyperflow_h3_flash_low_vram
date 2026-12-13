@@ -18,7 +18,8 @@ from engine.request import (
 )
 from runtime.h3_audio_decoder import H3AudioVAEDecoder
 from runtime.h3_model_loader import load_h3_top_level_weights
-from runtime.h3_text_conditioning import H3TextConditioner, H3TextConditioning
+from runtime.h3_text_conditioning import H3ClipProjection, H3TextConditioner, H3TextConditioning
+from runtime.h3_qwen_capture import H3QwenBlock24Capture
 from runtime.h3_video_decoder import H3LightVAELiteVideoDecoder
 from runtime.h3_video_encoder import H3LightVAELiteVideoEncoder
 from management import settings
@@ -50,7 +51,7 @@ def _release_cuda() -> None:
 def generate_h3_fl2va(
     *,
     prompt: str,
-    text_conditioner: TextConditioner,
+    text_conditioner: TextConditioner | None = None,
     num_frames: int,
     image=None,
     last_image=None,
@@ -77,9 +78,19 @@ def generate_h3_fl2va(
     """
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
+    device = torch.device(device)
+    if text_conditioner is None:
+        capture = H3QwenBlock24Capture(
+            settings.TEXT_ENCODER_GGUF,
+            context=settings.QWEN_CONTEXT,
+            batch=settings.QWEN_BATCH,
+            gpu_layers=settings.QWEN_GPU_LAYERS,
+            add_bos=settings.QWEN_ADD_BOS,
+        )
+        projection = H3ClipProjection(settings.CLIP_PROJECTION, device=device)
+        text_conditioner = H3TextConditioner(capture, projection)
     if not callable(text_conditioner):
         raise TypeError("text_conditioner must be callable")
-    device = torch.device(device)
     for path, label in (
         (settings.TRANSFORMER_GGUF, "transformer GGUF"),
         (settings.TEXT_ENCODER_GGUF, "Qwen3-VL text encoder GGUF"),
