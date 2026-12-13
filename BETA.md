@@ -457,3 +457,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ## Stage 67 — query-tiled reduction attention at 512 tokens: AWAITING TEST
 
 - Added `debug/67_triton_query_tiled_reduction_attention_512_tokens.py`, preserving the Stage 66 kernel and tile configuration while increasing only sequence length to 512. Three timed repeats; compact JSON output.
+
+
+## Stage 67 — query-tiled reduction attention at 512 tokens: PASS
+
+- GTX 1650 / SM75, 512 tokens, query tile 4, key tile 16: max abs error `7.74860e-7`, RMSE `4.39499e-8`, median kernel `70.988 ms`. Matches PyTorch SDPA with the explicit FP32 reduction kernel.
+
+## Stage 68 — query-tiled reduction attention at 1,024 tokens: AWAITING TEST
+
+- Added `debug/68_triton_query_tiled_reduction_attention_1024_tokens.py`, retaining the validated Stage 67 kernel and tile sizes; only sequence length changes. Three timed repeats.
