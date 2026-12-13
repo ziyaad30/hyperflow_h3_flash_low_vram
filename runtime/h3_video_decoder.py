@@ -293,7 +293,7 @@ class H3LightVAELiteVideoDecoder:
                 out_x += tile.shape[-1]
             strip = new_strip
             out_y += tile_height
-        return canvas.to(self.device)
+        return canvas
 
     def _decode_temporal_pad_frames(self, z_len: int, pad_tokens: int) -> int:
         if pad_tokens <= 0:
