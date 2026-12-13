@@ -992,3 +992,10 @@ These rules are instructions to the assistant working on this repository. They a
 ### Stage 73 — query tile 8 performance comparison at 16,384 tokens: AWAITING TEST
 
 - Added `debug/73_triton_query_tiled_reduction_attention_16384_tokens_bq8.py`. Keeps 16,384 tokens, key tile 16, FP32 explicit reductions, reference check, and timing repeats; changes only query tile from 4 to 8. This isolates whether larger query tiles improve K/V reuse and runtime on SM75.
+
+
+## Stage 73 — query tile 8 performance comparison at 16,384 tokens: PASS
+
+- GTX 1650 / SM75, 16,384 tokens, 56 heads x 128 dimensions, query tile 8 and key tile 16: max abs error `6.03497e-7`, RMSE `3.19320e-8`, median kernel time `56.9149 s`.
+- Accuracy matches the query-tile-4 result, but query tile 8 is approximately 4.66% slower than Stage 72 (`54.3786 s`). It provides no performance benefit on this GPU. Retain the Stage 72 query-tile-4 / key-tile-16 kernel as the attention baseline; close isolated attention tile benchmarking here.
+- Next development target is Stage 4 of the project plan: reconstruct one retained transformer block from the actual checkpoint tensor names/shapes and source equations. Establish the exact block mapping and contracts before implementing the integrated block; preserve original logical block indices and dropped-block behavior.
