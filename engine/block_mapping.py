@@ -6,6 +6,9 @@ from typing import TypeVar
 
 T = TypeVar("T")
 
+# Official fl2va partition pruning: logical blocks 6, 21 and 22 are identities.
+FL2VA_DROPPED_BLOCKS = (6, 21, 22)
+
 
 def resolve_stored_to_logical(
     stored_indices: Iterable[int],
