@@ -574,3 +574,14 @@ GTX 1650, 128 tokens: all integrated block operations passed with finite `[128,5
 `debug/78_block10_integrated_forward_256.py` repeats the complete real-weight block-10 path at 256 tokens to validate scaling and peak memory.
 
 - 2026-12-13: Stage 77 passed at 128 tokens; Stage 78 pushed for 256-token scaling.
+
+
+### Stage 78 — integrated block-10 forward at 256 tokens: PASS
+
+GTX 1650: full block-10 forward passed at 256 tokens with finite `[256,5376]` output; 0.1094 s and 306.42 MiB peak allocated VRAM.
+
+### Stage 79 — integrated block-10 forward at 512 tokens: AWAITING TEST
+
+Run `debug/79_block10_integrated_forward_512.py` to check attention scaling and memory at 512 tokens.
+
+- 2026-12-13: Stage 78 passed; Stage 79 pushed.
