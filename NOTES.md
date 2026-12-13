@@ -1700,3 +1700,5 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added an explicit block-start callback through the pipeline and denoising loop. `test.py` now emits `block_start` immediately before each block executes, then retains the existing completed-block event after the block returns.
 - Studio now displays the active global block (`running N/total`) separately from completed blocks, so progress does not falsely count an unfinished block as complete. The existing 47 retained blocks per step and total-execution counter remain unchanged.
 - No model math, quantization, tiling, sampler, or inference schedule changed. Hardware timing remains unverified until rerun on the GTX 1650.
+
+- Added root `app.py` as a compatibility launcher so `python app.py` starts the same updated Studio implementation in `demo_app.py`.
