@@ -999,3 +999,11 @@ These rules are instructions to the assistant working on this repository. They a
 - GTX 1650 / SM75, 16,384 tokens, 56 heads x 128 dimensions, query tile 8 and key tile 16: max abs error `6.03497e-7`, RMSE `3.19320e-8`, median kernel time `56.9149 s`.
 - Accuracy matches the query-tile-4 result, but query tile 8 is approximately 4.66% slower than Stage 72 (`54.3786 s`). It provides no performance benefit on this GPU. Retain the Stage 72 query-tile-4 / key-tile-16 kernel as the attention baseline; close isolated attention tile benchmarking here.
 - Next development target is Stage 4 of the project plan: reconstruct one retained transformer block from the actual checkpoint tensor names/shapes and source equations. Establish the exact block mapping and contracts before implementing the integrated block; preserve original logical block indices and dropped-block behavior.
+
+
+## Stage 74 — representative retained block tensor map: AWAITING TEST
+
+- Added `debug/74_inspect_retained_block10_tensor_map.py` to inventory every stored tensor in actual GGUF block 10, report logical PyTorch shapes (reversing GGUF dimensions), quantization types and packed byte sizes, and validate every factorised down/up rank pairing.
+- Block 10 is the representative target because its real factorised Q/K/V projections have already been independently validated. This diagnostic establishes the complete stored block inventory before reconstructing its forward path; it does not claim a transformer block has been implemented or validated.
+- Output is one compact JSON line, capped at 32 tensor records; read-only, no CUDA allocation and no disk writes.
+- After the result, map each stored tensor to the corresponding source module/operation and identify any missing or identity-only components before writing the first integrated block test.
