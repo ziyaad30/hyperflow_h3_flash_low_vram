@@ -87,7 +87,10 @@ def generate_h3_fl2va(
         text_condition = text_condition[0]
     if text_condition.ndim != 2 or text_condition.shape[-1] != 5120:
         raise ValueError("text_conditioner must return [tokens,5120] H3 conditioning")
+    if not torch.isfinite(text_condition).all():
+        raise FloatingPointError("text conditioner returned non-finite values")
     text_condition = text_condition.to(device=device, dtype=torch.float32)
+    _release_cuda()
 
     generator = torch.Generator(device="cpu")
     generator.manual_seed(int(seed))
@@ -139,6 +142,8 @@ def generate_h3_fl2va(
     video = video_decoder.decode(
         denoised.video_latents, on_layer=on_video_layer, should_abort=should_abort
     )
+    if not torch.isfinite(video).all():
+        raise FloatingPointError("video VAE returned non-finite frames")
     if video.shape[2] != geometry.aligned_frames:
         raise RuntimeError(
             f"video VAE decoded {video.shape[2]} frames; expected {geometry.aligned_frames}"
@@ -150,6 +155,8 @@ def generate_h3_fl2va(
     audio = audio_decoder.decode(
         audio_latents, on_progress=on_audio_progress, should_abort=should_abort
     )
+    if not torch.isfinite(audio).all():
+        raise FloatingPointError("audio VAE returned non-finite samples")
     expected_samples = geometry.audio_latents * 800
     if audio.shape[-1] != expected_samples:
         raise RuntimeError(
