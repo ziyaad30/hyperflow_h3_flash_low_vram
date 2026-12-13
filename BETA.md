@@ -1032,3 +1032,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Pipeline now reports stage transitions, each streamed transformer block, denoising steps, VAE layer/resblock progress and MP4 frame progress.
 - Cancellation is checked between stages, transformer blocks, keyframe encoder layers, VAE decode units and output frames. Partial MP4 output is removed on abort/failure.
 - These are runtime/UI integration hooks; they do not indicate that a local end-to-end generation has passed.
+
+
+## Stage 128 — generation-to-MP4 wrapper
+
+- Added `generate_h3_fl2va_to_file` to connect the complete generation pipeline with the streaming MP4 writer.
+- Supports mux-frame progress and cancellation. The tensor-returning generation API remains available.
+- End-to-end local execution is still pending; this API addition is not a test pass.
