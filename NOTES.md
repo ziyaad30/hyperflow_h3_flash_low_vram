@@ -1443,3 +1443,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `engine/latents.py` to draw the video latent tensor `[1,24,T,H,W]`, patchify it to 96-feature video rows, then draw channel-major stereo audio rows `[2*audio_latents,32]`.
 - Draw order matches the upstream H3 pipeline: generated video noise first, generated audio noise second, both float32 and from the same optional generator.
 - This supplies the initial generated streams for the packed forward/sampler loop. Conditioning-image noise and VAE-encoded reference rows are separate and not included in this T2VA baseline helper.
+
+
+## Stage 118 — integrated FL2VA denoising loop
+
+- Added `engine/generation.py` to run the two independent shifted sigma schedules, build per-row (t,r) plans, execute the packed transformer, and update video/audio rows until the terminal sigma.
+- The loop creates one GGUF streaming block runner and one two-layer token-refiner runtime, then uses the Stage 113 forward path at each step. Conditioning rows are preserved by the sampler.
+- Generated video rows are unpatchified to `[1,24,T,H,W]`; channel-major audio rows are reshaped to `[2,32,L]`, ready for the corresponding VAE decoders.
+- The default Euler arithmetic is now the upstream MiniMax-H3 `blend` form. The optional stochastic re-noising path is supported with the same generator; it requires blend mode.
+- This is a wired transformer denoising pipeline, but not yet runnable end-to-end: text encoder and VAE loading/decoding plus local GGUF binding must still be connected and verified.
