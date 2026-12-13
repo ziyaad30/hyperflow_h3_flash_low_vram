@@ -785,3 +785,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added standalone Q4_K/Q6_K fused decode+linear Triton kernels and routed CUDA dense/factorized checkpoint projections through them. CPU and unsupported quant types retain the reference fallback.
 - Stage 95 validates all six real block-10 projections against reference GGUF dequantization. Awaiting result. Then Stage 96 will rerun the complete real block forward with Triton enabled.
 - Full 47-block stack and end-to-end FL2VA generation remain outstanding.
+
+## Stage 95 PASS / Stage 96 block integration
+
+- Stage 95 passed for all six real block-10 projections through Triton: five Q4_K factor projections and one Q6_K factor projection. Max absolute error stayed below 1.91e-5; peak VRAM 65.82 MiB.
+- Stage 96 reruns the complete real-weight block-10 forward with the Triton backend now active. Awaiting result.
+- The full 47-block stack and complete FL2VA generation remain outstanding.
