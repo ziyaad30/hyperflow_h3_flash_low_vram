@@ -1222,3 +1222,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Changed `MiniMaxH3HyperFlowBlock` to calculate the six selected AdaLN modulation tensors once per block invocation and reuse them for both attention (MSA) and MLP phases.
 - Previously, the identical AdaLN linear projection and packed-row selection were executed twice per block. The revised path preserves the same weights, timestep/modality indices, modulation values and sampler/model math; it removes only the duplicate projection/selection.
 - This is a focused compute reduction. No GTX 1650 speedup or end-to-end validation is claimed until the user's next run.
+
+
+### 2026-12-13 — disable destructive Windows working-set eviction
+
+- Investigated the 39-frame progress trace: the physical-to-logical block jump at stored block 21 is expected because logical blocks 21 and 22 are dropped; it does not explain the sustained slowdown.
+- Found that `psapi.EmptyWorkingSet` was called after every seven stored blocks. Windows can evict resident file-backed pages as well as private pages. The observed trim from 706 MiB to 1 MiB is consistent with evicting the resident GGUF mmap pages, forcing later Q4_K/Q6_K projection reads to fault pages back from disk.
+- Added an explicit `WORKING_SET_TRIM_ENABLED` switch and disabled automatic trimming by default. The trim helper and cadence remain available for controlled future use, but the streaming runner will not call `EmptyWorkingSet` unless explicitly enabled.
+- This is a code-level root-cause candidate supported by the trace and implementation, not yet a measured speedup. Validate with the same 39-frame request and compare block timings after the change. No transformer math, quantization, attention, sampler, or schedule changes.
