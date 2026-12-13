@@ -69,9 +69,14 @@ class H3BlockRuntime:
     """One real checkpoint block connected to the standalone block forward."""
 
     def __init__(self, tensors: dict[str, Any], block_index: int,
-                 device: str | torch.device = "cuda", attention_backend: str = "sdpa"):
+                 device: str | torch.device = "cuda", attention_backend: str = "sdpa",
+                 dispatch: H3BlockDispatch | None = None):
         self.device = torch.device(device)
-        self.dispatch = H3BlockDispatch(tensors, block_index)
+        self.dispatch = dispatch if dispatch is not None else H3BlockDispatch(tensors, block_index)
+        if self.dispatch.block_index != block_index:
+            raise ValueError(
+                f"dispatch block {self.dispatch.block_index} does not match requested block {block_index}"
+            )
         shared = self.dispatch.shared
         hidden, head_dim = 5376, 128
         self.weights = BlockWeights(
