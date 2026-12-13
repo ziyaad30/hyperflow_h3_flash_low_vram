@@ -138,6 +138,7 @@ def generate_h3_fl2va(
     if not torch.isfinite(text_condition).all():
         raise FloatingPointError("text conditioner returned non-finite values")
     text_condition = text_condition.to(device=device, dtype=torch.float32)
+    del captured
     _release_cuda()
 
     condition_latents = []
