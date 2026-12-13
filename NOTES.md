@@ -1657,3 +1657,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Expected trade-off: retain a modest amount of decoded host auxiliary memory across the generation to avoid repeated host allocations/conversions. No speedup is claimed until measured.
 - Commits: `1e2686d` (per-dispatch host cache), `739e624` (runtime reuse).
 - No new diagnostic or tiling test was added. Next inspect the end-to-end activation device path and projection staging overhead; preserve the validated sampler and video output.
+
+
+### Krea runtime implementation — reusable projection staging allocation (2026-12-13)
+
+- `runtime/h3_triton_gemm.py` now allocates one bounded CUDA scratch buffer per quantized linear invocation, sized for at most one configured output-row tile.
+- Each mmap-backed CPU tile is copied into that same scratch buffer and consumed by the existing Q4_K/Q6_K Triton kernel. Tile copies and kernel launches use the current CUDA stream, preserving ordering before the scratch buffer is reused; each invocation owns its own buffer, so concurrent calls do not share scratch memory.
+- This removes repeated per-tile CUDA allocation/free churn. It does not cache full projection matrices, alter tile size, change quantization math, or modify sampler/transformer behavior.
+- Commit: `e41bec0d4d53897a69ae8d88c083bf7a016f215a`.
+- Local CUDA validation and a full-generation timing comparison are pending. No speedup or parity result is claimed until the existing hardware workflow confirms it.
