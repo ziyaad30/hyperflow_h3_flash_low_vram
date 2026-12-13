@@ -1146,3 +1146,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - `H3BlockRuntime` receives the cached dispatch, but active-block auxiliary weights are still materialized for the current execution only; projection payloads remain mmap-backed and are not globally copied to CUDA.
 - Commits: `7be4626`, `115c3f4`.
 - Status: code pushed; local hardware validation not yet performed. No performance gain claimed.
+
+
+## Krea-style runtime — host auxiliary reuse (2026-12-13)
+
+- Added a persistent host-side cache for each block's small shared BF16/F32 auxiliary tensors, attached to its cached metadata dispatch.
+- Each auxiliary is decoded/copied from the GGUF mapping once per generation, then reused across denoising steps. Only the active block's copy is transferred to CUDA; GPU block weights remain short-lived.
+- Large quantized projection matrices are not cached as decoded host matrices and remain mmap-backed.
+- Commits: `1e2686d`, `739e624`.
+- This removes repeated host-side auxiliary conversion/allocation, but performance impact is unmeasured. No local validation is claimed.
