@@ -402,3 +402,8 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Added debug/58_triton_full_self_attention_256_tokens.py. Tests the confirmed full, non-causal sequence attention at 256 tokens with 56 heads x 128 dimensions against PyTorch SDPA.
 - This is an initial bounded parity test; it is not yet the final tiled/online-softmax implementation needed for long sequences.
+
+
+### Stage 58 — compile correction
+
+- Fixed the Triton attention scale expression: cast the constexpr head dimension into a float32 scalar before `tl.sqrt`. This resolves the reported integer-operand compilation error. Hardware rerun is pending; no parity result is claimed.
