@@ -1702,3 +1702,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - No model math, quantization, tiling, sampler, or inference schedule changed. Hardware timing remains unverified until rerun on the GTX 1650.
 
 - Added root `app.py` as a compatibility launcher so `python app.py` starts the same updated Studio implementation in `demo_app.py`.
+
+
+### Performance correction — revert unvalidated projection tiling (2026-12-13)
+
+- Reverted `runtime/h3_triton_gemm.py` to the pre-Krea-branch implementation from baseline `e8307755137c1dd112e4059afb787c25ae7b165e`.
+- The 128-row implementation launched a separate Triton kernel for every output-row tile, while each kernel iterated across the full quantized input width. This multiplied launch overhead per projection and had no measured speedup on the GTX 1650.
+- Restored one full packed-projection transfer and one Triton launch per projection, matching the previously working implementation. This intentionally trades VRAM use for avoiding the unvalidated launch overhead; the user's 4GB device must validate memory headroom.
+- Kept transformer math, sampler, schedules, progress callbacks, and the confirmed 512×288 quality baseline unchanged. No tiling tests requested or added.
