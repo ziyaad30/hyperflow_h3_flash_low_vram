@@ -91,6 +91,7 @@ def generate_h3_fl2va(
 
     def report_stage(name: str) -> None:
         if should_abort is not None and should_abort():
+            _release_cuda()
             raise InterruptedError("H3 FL2VA generation cancelled")
         if on_stage is not None:
             on_stage(name)
