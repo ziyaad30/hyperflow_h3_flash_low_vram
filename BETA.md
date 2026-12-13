@@ -1195,3 +1195,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - This fixes the misleading idle display during a long block; it does not claim to accelerate transformer execution. No hardware benchmark was run for this UI/callback-only change.
 
 - Added root `app.py` launcher; both `python app.py` and `python demo_app.py` start the same Studio with active transformer-block progress.
+
+
+### 2026-12-13 — projection performance regression rollback
+
+- Reverted the branch's 128-row tiled Triton projection implementation to the known pre-branch full-projection transfer/kernel path. The tiled path issued one kernel launch per output-row tile and was not benchmarked as faster on the GTX 1650.
+- Preserved generation math, sampler, schedules, and live block-start progress. This is a rollback of an unvalidated performance change, not a claim that the overall Krea-style runtime is now optimized.
+- Full-projection staging may increase VRAM use; hardware validation is still required.
