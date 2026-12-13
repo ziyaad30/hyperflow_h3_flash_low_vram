@@ -81,6 +81,12 @@ def generate_h3_fl2va(
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
     device = torch.device(device)
+    for path, label in (
+        (settings.TRANSFORMER_GGUF, "transformer GGUF"),
+        (settings.VIDEO_VAE, "video VAE"),
+        (settings.AUDIO_VAE, "audio VAE"),
+    ):
+        _require_file(path, label)
 
     def report_stage(name: str) -> None:
         if should_abort is not None and should_abort():
@@ -103,12 +109,6 @@ def generate_h3_fl2va(
         text_conditioner = H3TextConditioner(capture, projection)
     if not callable(text_conditioner):
         raise TypeError("text_conditioner must be callable")
-    for path, label in (
-        (settings.TRANSFORMER_GGUF, "transformer GGUF"),
-        (settings.VIDEO_VAE, "video VAE"),
-        (settings.AUDIO_VAE, "audio VAE"),
-    ):
-        _require_file(path, label)
     h3_request_geometry(num_frames=num_frames, width=width, height=height)
     keyframes, keyframe_anchors = prepare_h3_keyframes(
         image=image, last_image=last_image, width=width, height=height
