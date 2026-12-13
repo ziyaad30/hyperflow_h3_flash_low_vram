@@ -31,7 +31,7 @@ Build a standalone, low-VRAM implementation of the actual HyperFlow H3 Flash **F
 ## Model facts to verify against the downloaded checkpoint
 - Target is FL2VA, not REF2VA.
 - GGUF: Q4_K_M overall label with selective tensor types (including Q6_K and BF16/F32 tensors); inspect actual tensor types, never assume uniform quantization.
-- Reported FL2VA structure: 47 retained transformer blocks, hidden size 5376, 42 heads, head dimension 128.
+- Reported FL2VA structure: 47 retained transformer blocks, hidden size 5376, 56 heads, head dimension 128.
 - Reported QKV projection shape [5376, 21504]; attention output [7168, 5376]; MLP fc1 [5376, 28672]; MLP fc2 [14336, 5376].
 - Factorised AdaLN projection reported rank 16; inspect actual tensor names and shapes.
 - Companion Qwen3-VL text encoder and separate video/audio VAEs are required for full generation; identify existing local files before asking for downloads.
@@ -1232,3 +1232,15 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - RoPE callback now receives explicit `cos` and `sin` tensors from `BlockInputs`; the earlier callback omitted these arguments and was insufficient for actual 3-axis RoPE integration.
 - Added `debug/93_transformer_stack_contract.py`: synthetic 3-logical-block stack, two retained positions and one identity/dropped position, exercising the same block implementation and checking finite output. Awaiting local execution.
 - Next major integration after stack contract: real GGUF tensor materialization and projection backend binding. Do not present synthetic stack success as full MiniMax-H3 HyperFlow FL2VA execution.
+
+
+## Stage 93 result, upstream AdaLN correction, and real GGUF block runtime
+
+- User ran Stage 93 on CUDA: `status=ok`, logical stack 3, retained 2, dropped identity index 1, 4 tokens, output [4,5376], finite.
+- Before using the synthetic block as a real model implementation, the upstream MiniMax-H3 and HyperFlow forward paths were inspected directly. This revealed that AdaLN modulation is not indexed by a token-local modality selector alone.
+- Correct packed-sequence rule: the AdaLN linear projects each distinct timestep embedding to `[T, 18*hidden]`, then reshapes to `[T*3, 6, hidden]`. Each packed token selects its row with `adaln_indices = timestep_indices * 3 + token_tags`. The six groups are ordered shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp.
+- Corrected `BlockInputs` to carry `temb=[num_timestep_pairs,16]` and packed-token `adaln_indices`; corrected the block to project AdaLN once per distinct timestep set and select rows for tokens. AdaLN activation remains at the time-embedding precision and casts to the checkpoint projection dtype before its linear, matching upstream.
+- Corrected the earlier stale architecture note: attention geometry is 56 heads × 128 (7168), not 42 heads.
+- Added `runtime/h3_transformer_runtime.py`, binding actual GGUF shared BF16 parameters and the existing checkpoint-driven `H3BlockDispatch` projection loader to the standalone transformer block. It uses noncausal SDPA and explicit 3-axis RoPE inputs. Quantized projection weights are decoded one projection at a time; factorized linears remain two separate projections.
+- Added `debug/94_real_gguf_transformer_block.py`: executes one actual checkpoint block (block 10) through the new runtime using real GGUF projection and normalization/AdaLN weights, two timestep pairs and six packed modality rows. This is the first test of the reusable runtime against real checkpoint weights, not full 47-block or end-to-end FL2VA generation.
+- Stages 92 and 93 passed their original synthetic contracts; their scripts were updated to use the corrected packed AdaLN index API. Stage 94 is awaiting local execution.
