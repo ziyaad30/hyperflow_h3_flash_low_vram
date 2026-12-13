@@ -48,12 +48,16 @@ def main() -> int:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
 
     def on_transformer_block(step: int, stored: int, logical: int) -> None:
-        # Emit every block so a long-running denoise visibly advances.
+        # One continuous counter across every step and every stored block.
+        total_blocks = STEPS * 47
+        completed_blocks = (step - 1) * 47 + stored + 1
         report(
-            "block",
+            "progress",
+            progress=f"{completed_blocks}/{total_blocks}",
+            completed=completed_blocks,
+            total=total_blocks,
             step=step,
-            progress=f"{stored}/47",
-            stored=stored,
+            block=stored + 1,
             logical=logical,
             elapsed_s=round(time.perf_counter() - started, 1),
         )
