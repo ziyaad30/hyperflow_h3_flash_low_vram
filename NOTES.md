@@ -800,3 +800,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/52_q4k_factorised_qkv_composition_16384_tokens.py`. Runs Q, K and V down+up paths sequentially from the same input, reuses a rank-512 scratch activation, and retains all three 7,168-wide outputs for a complete QKV result.
 - Validates each projection against sequential PyTorch `F.linear` references; five warmed end-to-end repeats; `2e-4` maximum-error tolerance. Reports per-projection parity, combined time and peak VRAM.
+
+
+## Stage 52 — complete sequential factorised Q/K/V composition at 16,384 tokens: PASS
+
+- Q, K and V down+up paths all passed in one run on GTX 1650 (SM75), each compared independently against sequential PyTorch `F.linear` references.
+- Q rank 512: max error `2.4795532e-5`, RMSE `1.2890121e-6`; K rank 256: max error `2.4795532e-5`, RMSE `1.4046205e-6`; V rank 512: max error `2.9563904e-5`, RMSE `1.7555146e-6`.
+- All passed `2e-4`. Combined median time `6.675618 s`; peak allocated VRAM `2520.61 MiB`. Rank-specific scratch buffers are reused and all three projection outputs remain resident.
+
+## Stage 53 — packed Q4_K factorised QKV output at 16,384 tokens: AWAITING TEST
+
+- Added `debug/53_q4k_factorised_packed_qkv_16384_tokens.py`. Runs Q/K/V down+up sequentially and writes each up-projection directly into its offset in one contiguous `[16384,21504]` output buffer, using explicit output stride/offset in the Triton store.
+- Checks each packed Q/K/V slice against its sequential PyTorch reference; five warmed repeats; `2e-4` tolerance; reports combined time and peak VRAM.
