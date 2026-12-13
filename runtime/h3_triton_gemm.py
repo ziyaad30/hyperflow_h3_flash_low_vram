@@ -97,17 +97,28 @@ def triton_linear(
     if isinstance(tile_rows, bool) or int(tile_rows) <= 0:
         raise ValueError("tile_rows must be a positive integer")
 
-    # Preserve native activation dtype (normally BF16); cast only the loaded
-    # values inside Triton instead of allocating a full FP32 activation copy.
-    m = x.reshape(-1, cols).contiguous()
+    # Preserve native activation dtype where the GPU supports BF16 loads.
+    # Turing (SM75, including GTX 1650) uses the established FP32 staging
+    # path because native CUDA BF16 conversion is not supported there.
+    bf16_fallback = (
+        x.is_cuda
+        and x.dtype == torch.bfloat16
+        and torch.cuda.get_device_capability(x.device)[0] < 8
+    )
+    if bf16_fallback:
+        m = x.reshape(-1, cols).to(torch.float32).contiguous()
+        output_dtype = torch.float32
+    else:
+        m = x.reshape(-1, cols).contiguous()
+        output_dtype = x.dtype
     raw_matrix = np.asarray(ref.tensor.data, dtype=np.uint8).reshape(rows, -1)
     expected_row_bytes = (cols // 256) * block_bytes
     if raw_matrix.shape != (rows, expected_row_bytes):
         raise ValueError(f"packed tensor size mismatch: {ref.name}")
 
-    # Accumulate in FP32 inside Triton, but store directly in the
-    # activation dtype just as the previous FP32-output-then-cast path did.
-    y = torch.empty((m.shape[0], rows), device=x.device, dtype=x.dtype)
+    # Accumulate in FP32 inside Triton. Store in native activation dtype on
+    # supported GPUs; keep FP32 output on SM75 before the final cast.
+    y = torch.empty((m.shape[0], rows), device=x.device, dtype=output_dtype)
     nb = cols // 256
     tile_rows = int(tile_rows)
 
@@ -154,4 +165,5 @@ def triton_linear(
             )
         del raw_tile_cpu, raw_tile_np, raw_tile
 
-    return y.reshape(*x.shape[:-1], rows)
+    result = y.reshape(*x.shape[:-1], rows)
+    return result.to(x.dtype) if bf16_fallback else result
