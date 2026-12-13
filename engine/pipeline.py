@@ -114,6 +114,8 @@ def generate_h3_fl2va(
     keyframes, keyframe_anchors = prepare_h3_keyframes(
         image=image, last_image=last_image, width=width, height=height
     )
+    if keyframes:
+        _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
     if isinstance(text_conditioner, H3TextConditioner):
         captured = text_conditioner.encode(
             prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
@@ -154,7 +156,6 @@ def generate_h3_fl2va(
     condition_latents = []
     if keyframes:
         report_stage("keyframe_encoding")
-        _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
         encoder = H3LightVAELiteVideoEncoder(
             settings.VIDEO_ENCODER_VAE,
             device=device,
