@@ -7,7 +7,7 @@ from typing import Callable
 import torch
 import torch.nn.functional as F
 
-from engine.transformer_block import rms_norm, qk_rms_norm
+from engine.transformer_block import h3_swiglu, rms_norm, qk_rms_norm
 
 Tensor = torch.Tensor
 ProjectFn = Callable[[str, Tensor], Tensor]
@@ -65,8 +65,8 @@ class MiniMaxH3TokenRefinerBlock:
         fc = self.project("mlp.fc1", n)
         if fc.shape != (hidden.shape[0], 28672):
             raise ValueError("refiner SwiGLU fc1 must return [tokens,28672]")
-        value, gate = fc.chunk(2, dim=-1)
-        ff = self.project("mlp.fc2", F.silu(gate) * value)
+        # Token-refiner FC1 uses the same original H3 GGUF [gate, value] order.
+        ff = self.project("mlp.fc2", h3_swiglu(fc))
         if ff.shape != hidden.shape:
             raise ValueError("refiner fc2 must return [tokens,5376]")
         return hidden + ff
