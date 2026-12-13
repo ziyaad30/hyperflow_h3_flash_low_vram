@@ -382,3 +382,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 56 — Triton partial 3-axis RoPE kernel parity: AWAITING TEST
 
 - Added CUDA test `debug/56_triton_minimax_h3_partial_rope_4096_tokens.py` comparing Triton with a PyTorch reference at 4096 tokens.
+
+
+### Stage 56 — partial 3-axis RoPE: PASS
+
+- GTX 1650 / SM75, 4096 tokens: max error `4.77e-7`, RMSE `2.98e-8`, exact preservation of 32 non-rotary channels; median `1.692 ms`.
+
+### Stage 57 — fused Q/K RMSNorm + partial RoPE: AWAITING TEST
+
+- Added `debug/57_triton_qk_rmsnorm_partial_rope_4096_tokens.py` for Q/K per-head RMSNorm followed by 3-axis partial RoPE, checked independently against PyTorch.
