@@ -812,3 +812,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/53_q4k_factorised_packed_qkv_16384_tokens.py`. Runs Q/K/V down+up sequentially and writes each up-projection directly into its offset in one contiguous `[16384,21504]` output buffer, using explicit output stride/offset in the Triton store.
 - Checks each packed Q/K/V slice against its sequential PyTorch reference; five warmed repeats; `2e-4` tolerance; reports combined time and peak VRAM.
+
+
+## Stage 53 — packed Q4_K factorised QKV output at 16,384 tokens: PASS
+
+- Q/K/V all passed when written directly into one contiguous `[16384,21504]` output buffer using explicit output stride and per-projection offsets.
+- Q max error `2.4795532e-5`, RMSE `1.2890121e-6`; K max error `2.4795532e-5`, RMSE `1.4046205e-6`; V max error `2.9563904e-5`, RMSE `1.7555146e-6`. All within `2e-4`.
+- Combined median time `6.667489 s`; peak allocated VRAM `2184.61 MiB`. Packed output shape confirmed as `[16384,21504]`.
+
+## Stage 54 — inspect attention head geometry and RoPE metadata: AWAITING TEST
+
+- Added `debug/54_inspect_attention_geometry.py`. Reads GGUF metadata keys related to attention, head dimensions/counts, RoPE and context, and inventories attention/RoPE tensor GGUF and logical shapes. CPU-only; no model generation or CUDA allocation.
+- This is a required architecture check before implementing attention: do not infer head count, head width, grouping, or RoPE layout from the 7,168-wide Q/K/V projection outputs alone.
