@@ -13,8 +13,8 @@ from gguf.quants import dequantize
 
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TOKEN_ROWS = 16384
-Q4_OUT_ROWS = 256  # V down rank
-Q4_IN_FEATURES = 5376  # GGUF tensor dimensions [5376, 256] => logical [512, 5376]
+Q4_OUT_ROWS = 512  # V down rank
+Q4_IN_FEATURES = 5376  # GGUF tensor dimensions [5376, 512] => logical [512, 5376]
 REPEATS = 5
 
 @triton.jit
@@ -80,7 +80,7 @@ def main():
 
         def invoke():
             _q4k_gemm[down_grid](down_ref_raw, x_gpu, hidden_gpu, 21, 5376, 512, TOKEN_ROWS, num_warps=4)
-            _q4k_gemm[up_grid](up_ref_raw, hidden_gpu, output_gpu, 1, 256, 7168, TOKEN_ROWS, num_warps=4)
+            _q4k_gemm[up_grid](up_ref_raw, hidden_gpu, output_gpu, 2, 512, 7168, TOKEN_ROWS, num_warps=4)
 
         invoke()
         torch.cuda.synchronize()
@@ -105,7 +105,7 @@ def main():
               "all_pass":ok})
         return 0 if ok else 3
     except Exception as exc:
-        emit({"status":"error","stage":"q4k_factorised_k_down_up_16384_tokens","error":type(exc).__name__,
+        emit({"status":"error","stage":"q4k_factorised_v_down_up_16384_tokens","error":type(exc).__name__,
               "message":str(exc)[-320:].replace("\n"," ")})
         return 4
 
