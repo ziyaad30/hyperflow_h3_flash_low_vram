@@ -885,3 +885,9 @@ These rules are instructions to the assistant working on this repository. They a
 
 - GTX 1650 / SM75, 256 tokens, 56 heads x 128 dimensions. Triton output matched PyTorch SDPA: max absolute error `1.13249e-6`, RMSE `5.20605e-8`; median kernel time `16.802 ms`.
 - Confirms the initial direct full-attention implementation's numerical correctness at a bounded sequence length. Its full score/probability intermediates are not a long-sequence memory strategy; next validate an online-softmax tiled implementation.
+
+
+### Stage 59 — tiled online-softmax attention parity: PASS
+
+- GTX 1650 / SM75, 256 tokens, 56 heads x 128 dimensions, K/V tile 64. Online-softmax Triton output matched PyTorch SDPA: max absolute error `9.23872e-7`, RMSE `5.13686e-8`; median kernel time `20.095 ms`.
+- Confirms numerically correct tiled online-softmax attention at the bounded test length, without materializing the full attention score/probability matrix. Next extend the same kernel to 1,024 tokens.
