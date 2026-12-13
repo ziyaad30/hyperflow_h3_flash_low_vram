@@ -78,6 +78,8 @@ def denoise_h3_fl2va(
     initial latent rows and a GGUF reader tensor map. Each transformer block is
     instantiated and released individually by H3StreamingBlockRunner.
     """
+    if num_inference_steps <= 0:
+        raise ValueError("num_inference_steps must be positive")
     device = video_patches.device
     if audio_rows.device != device or text_condition.device != device:
         raise ValueError("video, audio and text tensors must share a device")
