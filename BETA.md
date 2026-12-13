@@ -391,3 +391,14 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 57 — fused Q/K RMSNorm + partial RoPE: AWAITING TEST
 
 - Added `debug/57_triton_qk_rmsnorm_partial_rope_4096_tokens.py` for Q/K per-head RMSNorm followed by 3-axis partial RoPE, checked independently against PyTorch.
+
+
+### Stage 57 — fused Q/K RMSNorm + partial RoPE: PASS
+
+- GTX 1650 / SM75, 4096 tokens, 56 heads x 128 dimensions. Q max error 1.90735e-6 (RMSE 5.00998e-8); K max error 1.90735e-6 (RMSE 4.84136e-8).
+- Paired Q+K kernel median 5.571 ms. Both outputs match the PyTorch reference; attention itself remains the next validation target.
+
+### Stage 58 — full non-causal self-attention parity: AWAITING TEST
+
+- Added debug/58_triton_full_self_attention_256_tokens.py. Tests the confirmed full, non-causal sequence attention at 256 tokens with 56 heads x 128 dimensions against PyTorch SDPA.
+- This is an initial bounded parity test; it is not yet the final tiled/online-softmax implementation needed for long sequences.
