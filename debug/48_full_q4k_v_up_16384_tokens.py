@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 48 (corrected): complete Q4_K factorised V-projection down matrix at 16,384 tokens, using GGUF logical shape [512,5376]."""
+"""Stage 48 (corrected): complete Q4_K factorised V-projection up matrix at 16,384 tokens, using GGUF logical shape [7168,512]."""
 from __future__ import annotations
 import json, time, statistics
 from pathlib import Path
@@ -14,7 +14,7 @@ from gguf.quants import dequantize
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TOKEN_ROWS = 16384
 Q4_OUT_ROWS = 7168
-Q4_IN_FEATURES = 256  # GGUF tensor dimensions [512, 7168] => logical [7168, 256]
+Q4_IN_FEATURES = 512  # GGUF tensor dimensions [512, 7168] => logical [7168, 512]
 REPEATS = 5
 
 @triton.jit
@@ -98,7 +98,7 @@ def main():
               "all_pass":ok})
         return 0 if ok else 3
     except Exception as exc:
-        emit({"status":"error","stage":"full_q4k_factorised_q_down_16384_tokens","error":type(exc).__name__,
+        emit({"status":"error","stage":"full_q4k_factorised_v_up_16384_tokens","error":type(exc).__name__,
               "message":str(exc)[-320:].replace("\n"," ")})
         return 4
 
