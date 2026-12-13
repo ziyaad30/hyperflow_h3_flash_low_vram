@@ -1618,3 +1618,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Reports dense/factorized modes, quantization types, low-rank ranks and packed projection MiB. Uses GGUF metadata/read-only mapped tensor sizes only; it does not dequantize weights, allocate CUDA tensors, instantiate transformer blocks, or alter generation/runtime code.
 - This is intentionally separate from an active generation run. Run it after the current generation finishes; its result will show whether the consistently faster middle blocks have smaller/factorized projection workloads.
 - No sampler, transformer, VAE, text encoder, or running-generation code was changed.
+
+
+## Confirmed generation baseline — 2026-12-13
+
+- User-confirmed 4-step generation at 512×288 completed with good video quality.
+- Transformer denoising completed all 188/188 block executions (4 × 47 retained blocks) in 2,257.5 seconds (37m 37.5s).
+- Video decoding began at 2,257.7 seconds; audio decoding began at 2,302.6 seconds. The reported run is the quality baseline for the Krea-inspired runtime work.
+- Preserve the current sampler/transformer behavior. Optimize weight staging, projection transfer and reader/block lifetimes on `feature/krea-low-vram-runtime`; do not change model math as part of the memory-management port.
+- Avoid repeating completed quantization/parity tests. Use the existing validated Q4_K/Q6_K Triton GEMM results and this generation as baselines; require focused validation after implementation.
