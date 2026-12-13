@@ -698,3 +698,14 @@ GTX 1650, 128 tokens: factorized Q4_K attention Q/K/V/output and FC1 with actual
 Run `debug/89_block3_fused_mixed_integrated_forward.py`. Tests fused Q4_K QKV/output/FC1 with dense Q6_K FC2.
 
 - 2026-12-13: Stage 88 passed; Stage 89 pushed.
+
+
+### Stage 89 — block-3 fused mixed-quant integrated forward: PASS
+
+GTX 1650, 128 tokens: fused Q4_K QKV/output/FC1 and dense Q6_K FC2 passed. Finite `[128,5376]` output; runtime 3.1175 s; peak VRAM 643.87 MiB.
+
+### Stage 90 — complete block dispatch manifest: AWAITING TEST
+
+Run `debug/90_all_block_dispatch_manifest.py`. It auto-detects projection layout, ranks, and quant types for all 47 blocks and verifies shared tensor presence. Compact output is the blueprint for generic block loading.
+
+- 2026-12-13: Stage 89 passed; Stage 90 pushed.
