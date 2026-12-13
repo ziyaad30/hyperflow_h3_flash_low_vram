@@ -38,17 +38,30 @@ class H3TokenRefinerRuntime:
                 q_norm_weight=_aux_tensor(_ref(tensors, prefix + "attn.q_norm.weight"), (128,), self.device),
                 k_norm_weight=_aux_tensor(_ref(tensors, prefix + "attn.k_norm.weight"), (128,), self.device),
             )
-            qkv = LinearSpec(
-                "qkv", "dense", 21504, 5376,
-                dense=_ref(tensors, prefix + "attn.qkv_proj.weight"),
-            )
+            fused_name = prefix + "attn.qkv_proj.weight"
+            if fused_name in tensors:
+                qkv = LinearSpec(
+                    "qkv", "dense", 21504, 5376,
+                    dense=_ref(tensors, fused_name),
+                )
+                qkv_factors = None
+            else:
+                qkv = None
+                qkv_factors = tuple(
+                    _linear_spec(tensors, prefix, f"attn.{part}_proj", 7168, 5376)
+                    for part in ("q", "k", "v")
+                )
             out = _linear_spec(tensors, prefix, "attn.out_proj", 5376, 7168)
             fc1 = _linear_spec(tensors, prefix, "mlp.fc1", 28672, 5376)
             fc2 = _linear_spec(tensors, prefix, "mlp.fc2", 5376, 14336)
 
-            def project(name: str, x: torch.Tensor, *, _qkv=qkv, _out=out, _fc1=fc1, _fc2=fc2):
-                spec = {"qkv": _qkv, "attn.out_proj": _out,
-                        "mlp.fc1": _fc1, "mlp.fc2": _fc2}.get(name)
+            def project(name: str, x: torch.Tensor, *, _qkv=qkv, _factors=qkv_factors,
+                        _out=out, _fc1=fc1, _fc2=fc2):
+                if name == "qkv":
+                    if _qkv is not None:
+                        return apply_linear(x, _qkv)
+                    return torch.cat(tuple(apply_linear(x, spec) for spec in _factors), dim=-1)
+                spec = {"attn.out_proj": _out, "mlp.fc1": _fc1, "mlp.fc2": _fc2}.get(name)
                 if spec is None:
                     raise KeyError("unknown token-refiner projection: " + name)
                 return apply_linear(x, spec)
