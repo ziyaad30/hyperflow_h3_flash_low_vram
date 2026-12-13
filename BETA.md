@@ -718,3 +718,8 @@ GTX 1650, 128 tokens: fused Q4_K QKV/output/FC1 and dense Q6_K FC2 passed. Finit
 ### Stage 90 — dispatch manifest: CORRECTED, AWAITING RERUN
 
 The first result was invalid due to missing per-block prefixes in projection lookup and incorrect factorized Q/K/V detection. No checkpoint failure was established. Corrected `debug/90_all_block_dispatch_manifest.py` now checks full tensor keys and factor down/up pairs. Rerun this script.
+
+
+### Stage 90 — full block layout census: PASS; rank metadata correction pending rerun
+
+All 47 blocks found; all required shared tensors present. Layout counts: 29 fused/dense/dense/dense, 16 fully factorized, one factorized attention/FC1 with dense FC2, and one fused attention/FC1 with factorized FC2. Quant types recorded in the diagnostic output. The script initially reported factor ranks on the reversed GGUF input axis; it has been corrected to use `shape[-1]`. Rerun Stage 90 to validate exact rank values.
