@@ -1523,3 +1523,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added first/last condition rows to packed video input, condition-noise augmentation at 0.999, and matching pinned (t,r) rows. Generated video latents remain separate for final decoding.
 - Added native Qwen block-24 capture through the custom `llama_get_layer_output` binding and automatic ClipProj application when no custom text conditioner is supplied. Qwen text conditioning remains independent of the LightVAE image-conditioning stream.
 - The new keyframe encoder and complete pipeline wiring are implementation-only at this point. They have not been run against the local encoder checkpoint or through a complete FL2VA generation; no end-to-end success is claimed.
+
+
+## Stage 127 — end-to-end progress and abort hooks
+
+- Added pipeline stage callbacks for Qwen conditioning, keyframe encoding, transformer loading, denoising, video decoding, audio decoding and completion.
+- Added per-transformer-block progress during streamed DiT execution (step, stored block, logical block), in addition to per-step callbacks.
+- Added cancellable MP4 frame streaming with per-frame progress. An aborted/failed mux removes the partial output and temporary WAV.
+- These hooks let the UI remain responsive during long stages without writing intermediate latent/debug files.
