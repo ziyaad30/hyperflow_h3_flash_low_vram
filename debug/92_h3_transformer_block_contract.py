@@ -28,12 +28,12 @@ def main():
             probs = scores.softmax(-1)
             return torch.einsum("hts,shd->thd",probs,v)
         def rope(q,k,cos,sin): return q,k
-        et, er = w(tokens,16), w(tokens,16)
+        et, er = w(3,16), w(3,16)
         temb = hyperflow_two_time_embedding(et,er,0.25)
         block = MiniMaxH3HyperFlowBlock(weights,project,attention,rope)
         x = w(tokens,hidden)
-        mods = torch.arange(tokens,device=device) % 3
-        y = block(BlockInputs(x,temb,mods,torch.empty(0),torch.empty(0)))
+        adaln_indices = torch.arange(tokens,device=device) % 9
+        y = block(BlockInputs(x,temb,adaln_indices,torch.empty(0,device=device),torch.empty(0,device=device)))
         if y.shape != x.shape or not torch.isfinite(y).all(): raise RuntimeError("invalid block output")
         emit({"status":"ok","device":device,"tokens":tokens,"heads":heads,"head_dim":dim,
               "output_shape":list(y.shape),"finite":True})
