@@ -225,7 +225,9 @@ def generate_h3_fl2va(
     finally:
         del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
         _release_cuda()
+    video_latents = denoised.video_latents
     audio_latents = denoised.audio_latents
+    del denoised
 
     report_stage("video_decoding")
     video_decoder = H3LightVAELiteVideoDecoder(
@@ -236,7 +238,7 @@ def generate_h3_fl2va(
     )
     try:
         video = video_decoder.decode(
-            denoised.video_latents, on_layer=on_video_layer, should_abort=should_abort
+            video_latents, on_layer=on_video_layer, should_abort=should_abort
         )
     finally:
         del video_decoder
@@ -247,7 +249,7 @@ def generate_h3_fl2va(
         raise RuntimeError(
             f"video VAE decoded {video.shape[2]} frames; expected {geometry.aligned_frames}"
         )
-    del denoised
+    del video_latents
     _release_cuda()
 
     report_stage("audio_decoding")
