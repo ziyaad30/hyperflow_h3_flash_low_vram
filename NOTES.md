@@ -1058,3 +1058,8 @@ Stage 77 rerun exposed a second AdaLN issue: the BF16 activation was passed to F
 The corrected real-weight block-10 forward passed on the GTX 1650 at 128 tokens. AdaLN, norm1, factorised Q/K/V, Q/K RMSNorm, 3-axis RoPE, noncausal attention, factorised attention output, attention residual, norm2, factorised SwiGLU MLP and MLP residual all executed. Output `[128,5376]` finite; 0.0932 s; peak allocated VRAM 256.72 MiB. The AdaLN projection uses BF16 operands, and this exact execution completed successfully on the user's SM75 GPU. This confirms the current PyTorch path works here; it does not imply native BF16 tensor-core acceleration.
 
 Stage 78 now scales the same integrated forward to 256 tokens to check attention/MLP growth and memory.
+
+
+### Stage 78 — integrated block-10 forward at 256 tokens: PASS
+
+The complete real-weight block-10 forward passed at 256 tokens on the GTX 1650. All operations from AdaLN through both residual paths completed; output `[256,5376]` finite. Runtime 0.1094 s; peak allocated VRAM 306.42 MiB. Compared with 128 tokens, runtime rose by 0.0162 s and peak allocation by 49.70 MiB. Stage 79 scales the same path to 512 tokens.
