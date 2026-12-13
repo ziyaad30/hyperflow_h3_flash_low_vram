@@ -203,7 +203,7 @@ class H3AudioVAEDecoder:
                     if len(matches) == 1:
                         value = f.get_tensor(matches[0])
                     elif len(matches) == 0 and (name.endswith(".weight_g") or name.endswith(".weight_v")):
-                        raw_name = key[:-2] + "weight"
+                        raw_name = key[:-2]
                         raw_matches = [k for k in keys if k == raw_name or k.endswith("." + raw_name)]
                         if len(raw_matches) != 1:
                             raise KeyError(f"expected one audio VAE tensor for {key}, found {len(matches)}")
