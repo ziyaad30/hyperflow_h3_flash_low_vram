@@ -123,6 +123,16 @@ def denoise_h3_fl2va(
     text_refiner = H3TokenRefinerRuntime(
         gguf_tensors, device=device, attention_backend=attention_backend
     )
+    # Text context and the token refiner are timestep-independent. The packed
+    # forward previously reran both refiner blocks before every DiT pass. Cache
+    # the first refined result and reuse it for subsequent denoising steps.
+    refined_text_cache: torch.Tensor | None = None
+
+    def refine_text_once(text_hidden: torch.Tensor) -> torch.Tensor:
+        nonlocal refined_text_cache
+        if refined_text_cache is None:
+            refined_text_cache = text_refiner(text_hidden)
+        return refined_text_cache
     stored = tuple(int(i) for i in stored_block_indices)
     dropped = tuple(int(i) for i in dropped_blocks)
 
@@ -161,7 +171,7 @@ def denoise_h3_fl2va(
             input_weights=input_weights,
             output_weights=output_weights,
             block_runner=guarded_block_runner,
-            text_refiner=text_refiner,
+            text_refiner=refine_text_once,
             stored_block_indices=stored,
             dropped_blocks=dropped,
             logical_block_count=50,
