@@ -28,6 +28,8 @@ def write_h3_mp4(
         raise ValueError("audio must be [1,2,samples]")
     if fps <= 0 or sample_rate <= 0:
         raise ValueError("fps and sample_rate must be positive")
+    if not torch.isfinite(video).all() or not torch.isfinite(audio).all():
+        raise FloatingPointError("video/audio tensors must be finite before muxing")
     executable = ffmpeg_path or shutil.which("ffmpeg")
     if not executable:
         raise FileNotFoundError("ffmpeg executable was not found")
