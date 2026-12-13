@@ -1061,3 +1061,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Updated `test.py` to report compact transformer progress every four stored blocks (plus the first and last), including step, stored/logical block indices and elapsed time. The pipeline already exposed this callback; the smoke test now wires it to visible output.
 - Scoped suppression of PyTorch's non-writable NumPy warning to the exact GGUF mmap conversion in `runtime/h3_triton_gemm.py`. The source is deliberately read-only and is copied to CUDA before kernel use; no code writes through the CPU tensor. This avoids recreating a potentially multi-gigabyte host copy just to silence the warning.
 - These are observability/warning-handling changes only. The current local generation result is still pending; no end-to-end pass is claimed.
+
+
+## Stage 132 — Krea-style Windows working-set trimming
+
+- Confirmed the exact Krea 2 reference: `LOWVRAM_OPTIMIZATION.md` section 2.6 and Krea `engine/krea_dit.py`. Krea calls Windows `psapi.EmptyWorkingSet` after every configured number of completed transformer blocks (default 7) and at the end of each 28-block stack. It deliberately does **not** call `torch.cuda.empty_cache()` or `gc.collect()` in the block hot loop.
+- Ported the same distinct memory helper to H3 as `runtime/h3_working_set.py`, with Windows working-set before/after measurements. It does not touch CUDA allocator state, the GGUF reader/index cache, or block weights.
+- Added `WORKING_SET_TRIM_BLOCK_INTERVAL = 7` in settings and wired it into the streamed H3 block runner. H3 trims after each configured interval and at the end of each 47-stored-block transformer pass (including every denoising step), reporting compact JSON RAM before/after.
+- This is a host resident-working-set reclaim request, not a guarantee of lower committed RAM or VRAM. Runtime effectiveness on this H3 workload remains to be measured.
