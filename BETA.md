@@ -987,3 +987,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `runtime/h3_audio_decoder.py` targeting the existing `minimax_h3_audio_vae_fp32.safetensors`.
 - Implements the decoder-only BigVGAN stack in FP32, with the official per-channel latent statistics, 800-sample hop, and stereo-by-two-batch decode boundary.
 - No audio checkpoint has been run through this standalone port yet; key compatibility, sample length and audible output remain unverified.
+
+
+## Stage 122 — request geometry and settings added
+
+- Added request geometry that aligns frame counts to the H3 VAE's 17n+5 cadence and derives video/audio latent lengths.
+- Added editable local model paths and defaults in `management/settings.py`, plus runtime dependencies in `requirements.txt`.
+- Uses the existing custom Qwen3-VL-4B block-24 llama-cpp build; standard llama-cpp wheels are not substituted.
