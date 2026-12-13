@@ -45,6 +45,7 @@ def main() -> int:
 
     try:
         result = generate_h3_fl2va_to_file(
+            output_path=OUTPUT,
             prompt=PROMPT,
             num_frames=FRAMES,
             width=WIDTH,
