@@ -527,3 +527,9 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Added `debug/74_inspect_retained_block10_tensor_map.py`. It inventories block 10's actual GGUF tensors, reports logical shapes/types/packed sizes, and checks down/up factor rank compatibility. Read-only; compact JSON; no CUDA or disk writes.
 - Block 10 is selected because its factorised Q/K/V projections have real-checkpoint parity results. This is the first concrete block-reconstruction step; no full-block correctness is claimed yet.
+
+
+### Stage 75 — block 10 AdaLN projection: AWAITING TEST
+
+- Added `debug/75_block10_adaln_projection.py` to load the actual block-10 BF16 AdaLN projection and validate FP32 SiLU, BF16 linear projection, six modulation groups, three-modality row order and timestep/modality indexing against the HyperFlow reference.
+- Synthetic two-pair input only; no CUDA/model-wide load/disk writes. Awaiting local result.
