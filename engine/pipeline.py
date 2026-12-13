@@ -68,6 +68,7 @@ def generate_h3_fl2va(
     on_stage: Callable[[str], None] | None = None,
     on_denoise_step: Callable[[int, int], None] | None = None,
     on_transformer_block: Callable[[int, int, int], None] | None = None,
+    on_transformer_block_start: Callable[[int, int, int], None] | None = None,
     on_video_encoder_progress: Callable[[int, int, int], None] | None = None,
     on_video_layer: Callable[[int], None] | None = None,
     on_audio_progress: Callable[[int, int, int], None] | None = None,
@@ -223,6 +224,7 @@ def generate_h3_fl2va(
             generator=generator,
             on_step=on_denoise_step,
             on_transformer_block=on_transformer_block,
+            on_transformer_block_start=on_transformer_block_start,
             should_abort=should_abort,
         )
     finally:
