@@ -788,3 +788,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Validate `blocks.10.attn.v_proj.down.weight` `[512,5376]` followed by `blocks.10.attn.v_proj.up.weight` `[7168,512]`.
 - Keep the rank-512 intermediate on GPU; compare final output with sequential PyTorch `F.linear` using GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` max-error tolerance.
+
+
+## Stage 51 — sequential Q4_K factorised V-projection down+up at 16,384 tokens: PASS
+
+- Full V composition `[16384,5376] → [16384,512] → [16384,7168]` passed on GTX 1650 (SM75), retaining the rank-512 intermediate on GPU.
+- Max absolute error `2.9563904e-5`; RMSE `1.7555146e-6`; median warmed end-to-end time `2.653519 s`; peak allocated VRAM `1603.45 MiB`.
+- Passed the `2e-4` tolerance. All three factorised Q/K/V down+up compositions now pass individually.
+
+## Stage 52 — complete factorised Q/K/V composition at 16,384 tokens: AWAITING TEST
+
+- Added `debug/52_q4k_factorised_qkv_composition_16384_tokens.py`. Runs Q, K and V down+up paths sequentially from the same input, reuses a rank-512 scratch activation, and retains all three 7,168-wide outputs for a complete QKV result.
+- Validates each projection against sequential PyTorch `F.linear` references; five warmed end-to-end repeats; `2e-4` maximum-error tolerance. Reports per-projection parity, combined time and peak VRAM.
