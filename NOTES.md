@@ -1307,3 +1307,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `debug/100_real_gguf_triton_attention_parity.py`: compares complete real block-10 output with SDPA versus Triton attention at 256 tokens and reports max error, RMSE, and peak VRAM.
 - Upstream source inspection: `HyperFlowH3FlashTransformer3DModel` declares 50 layers and configurable `dropped_blocks`; its public source code does not hard-code a specific dropped list. The GGUF reader strips only the model prefix and preserves tensor names. Therefore the exact 47-to-50 mapping must come from the shipped model config/conversion provenance, not an assumed dropped index.
 - Do not make Triton the default or claim runtime parity until Stage 100 passes. End-to-end FL2VA remains outstanding.
+
+
+## Stage 100 result
+
+- Real GGUF block 10, 256 tokens, Triton online-softmax path produced finite [256,5376] output.
+- SDPA vs Triton complete-block comparison: max absolute error 0.125; RMSE 0.00049246. Peak allocations: SDPA 142.23 MiB, Triton 147.48 MiB.
+- This is encouraging but not a parity sign-off: Stage 100 did not report output RMS/normalized RMSE, and Triton used about 5.25 MiB more peak allocation. Keep SDPA as default pending long-sequence parity.
+- Stage 101 adds a 4096-token real block-10 comparison and reports reference RMS plus normalized RMSE.
