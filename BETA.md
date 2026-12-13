@@ -1134,3 +1134,5 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Commit: `cf757449e1de751401bd94bc58f2fba00e2c802d`.
 - Status: awaiting focused local validation; no claim of parity or speedup yet. Next validation should exercise existing Q4_K and Q6_K projection paths, then one 512×288 4-step generation if parity passes.
 - Confirmed baseline: good-quality 512×288 video, 4 steps, 188/188 transformer blocks, denoising 2,257.5 seconds.
+
+- Added focused parity test `debug/105_tiled_triton_gemm_parity.py` for representative Q4_K and Q6_K projection paths; it compares the tiled Triton result with GGUF reference dequantization and emits compact JSON. Run this once before the full-generation comparison. Commit: `cfdefc26f65f2364ee49e05c79cb72e4da4c331e`.
