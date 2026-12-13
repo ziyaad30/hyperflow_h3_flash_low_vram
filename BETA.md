@@ -413,3 +413,8 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - 256-token GTX 1650 / SM75 parity against PyTorch SDPA passed: max error `1.13249e-6`, RMSE `5.20605e-8`, median `16.802 ms`.
 - Correctness established for the bounded direct kernel. Online-softmax tiling remains necessary for scalable sequence lengths.
+
+
+### Stage 59 — tiled online-softmax attention: PASS
+
+- GTX 1650 / SM75, 256 tokens, K/V tile 64: max error `9.23872e-7`, RMSE `5.13686e-8`, median `20.095 ms`. Matches PyTorch SDPA. Next test the same kernel at 1,024 tokens.
