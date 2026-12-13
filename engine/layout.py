@@ -148,3 +148,35 @@ def build_h3_packed_layout(
         positions, tags, video_indices, audio_indices, text_indices,
         condition_rows, 0,
     )
+
+
+def unpatchify_video_latents(
+    rows: torch.Tensor,
+    *,
+    num_latent_frames: int,
+    latent_height: int,
+    latent_width: int,
+    channels: int = 24,
+    patch_size: tuple[int, int, int] = (1, 2, 2),
+) -> torch.Tensor:
+    """Invert patchify_video_latents for one generated video batch."""
+    if rows.ndim != 2:
+        raise ValueError("video rows must be [num_patches,patch_features]")
+    pt, ph, pw = (int(v) for v in patch_size)
+    if pt != 1 or min(ph, pw, channels) <= 0:
+        raise ValueError("invalid H3 patch geometry")
+    if num_latent_frames % pt or latent_height % ph or latent_width % pw:
+        raise ValueError("latent dimensions must be divisible by patch_size")
+    expected = channels * pt * ph * pw
+    if rows.shape[1] != expected:
+        raise ValueError(f"patch feature width must be {expected}")
+    patches_per_frame = (latent_height // ph) * (latent_width // pw)
+    expected_rows = num_latent_frames * patches_per_frame
+    if rows.shape[0] != expected_rows:
+        raise ValueError(f"expected {expected_rows} video rows, received {rows.shape[0]}")
+    x = rows.reshape(
+        1, num_latent_frames // pt, latent_height // ph, latent_width // pw,
+        channels, pt, ph, pw,
+    )
+    x = x.permute(0, 4, 1, 5, 2, 6, 3, 7)
+    return x.reshape(1, channels, num_latent_frames, latent_height, latent_width).contiguous()
