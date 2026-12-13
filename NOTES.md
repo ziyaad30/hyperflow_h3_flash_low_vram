@@ -916,3 +916,9 @@ These rules are instructions to the assistant working on this repository. They a
 - GTX 1650 / SM75, 16,384 tokens, 56 heads x 128 dimensions, K/V tile 64. Matched PyTorch SDPA: max absolute error `5.21541e-7`, RMSE `3.08422e-8`; median kernel time `80.019 s`.
 - Correctness is excellent, but this implementation is not suitable as the final attention kernel. It launches one program per query row and head, and each program rereads the full K/V sequence. This causes substantial redundant K/V traffic. Do not extend the current one-query-per-program benchmark to larger sequences.
 - Next: implement a query-tiled FlashAttention-style kernel that processes multiple query rows per program and reuses each loaded K/V tile across those rows. Validate correctness and speed at a moderate sequence length before scaling further. Stage 63 confirms correctness at 16,384 tokens; it does not establish acceptable generation performance.
+
+
+### Stage 64 — query-tiled attention first compile: resource-limit failure
+
+- The first configuration (`BLOCK_Q=16`, `BLOCK_K=64`, 8 warps) did not launch: Triton requested 73,728 bytes shared memory, above the GTX 1650 SM75 limit of 65,536 bytes. This is a launch-resource failure, not an attention-correctness failure.
+- Do not repeat this configuration. Stage 65 reduces the query tile to 8, K/V tile to 32, uses 4 warps and one pipeline stage, and starts at 256 tokens with three timing repeats to minimize test time.
