@@ -1693,3 +1693,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Hardware validation and the 512×288 generation comparison are pending; no speedup or parity result is claimed yet.
 
 - Compatibility safeguard added after reviewing the target GPU: native BF16 projection buffers are used only on CUDA capability 8.0+; SM75/Turing (the GTX 1650 target) retains the original FP32 activation and output staging path. This avoids relying on unsupported native BF16 conversion on the target architecture. Commit: `de1321d`.
+
+
+### Stage 137 — visible transformer block-start progress
+- Root cause of the apparent stall: progress was emitted only after a transformer block returned. A slow first block therefore left `test.py` and the Studio monitor showing no block activity while the block was still executing.
+- Added an explicit block-start callback through the pipeline and denoising loop. `test.py` now emits `block_start` immediately before each block executes, then retains the existing completed-block event after the block returns.
+- Studio now displays the active global block (`running N/total`) separately from completed blocks, so progress does not falsely count an unfinished block as complete. The existing 47 retained blocks per step and total-execution counter remain unchanged.
+- No model math, quantization, tiling, sampler, or inference schedule changed. Hardware timing remains unverified until rerun on the GTX 1650.
