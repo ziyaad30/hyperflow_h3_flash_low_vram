@@ -1611,3 +1611,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added a live ETA beside elapsed time in the Flask render monitor. The estimate starts with the first completed transformer block, so model/text-conditioning startup time does not distort the initial rate.
 - ETA is recalculated from completed transformer blocks and elapsed denoising time on each status refresh. It is hidden once transformer progress completes, while later decode/mux stages continue.
 - Source/UI change pushed; local browser validation is pending.
+
+## Stage 138 — read-only transformer block layout focus diagnostic
+
+- Added `debug/104_block_layout_focus.py` to inspect the actual HyperFlow GGUF projection layouts for stored blocks 8–22, with all-block layout groups for comparison.
+- Reports dense/factorized modes, quantization types, low-rank ranks and packed projection MiB. Uses GGUF metadata/read-only mapped tensor sizes only; it does not dequantize weights, allocate CUDA tensors, instantiate transformer blocks, or alter generation/runtime code.
+- This is intentionally separate from an active generation run. Run it after the current generation finishes; its result will show whether the consistently faster middle blocks have smaller/factorized projection workloads.
+- No sampler, transformer, VAE, text encoder, or running-generation code was changed.
