@@ -197,33 +197,35 @@ def generate_h3_fl2va(
     top_weights = load_h3_top_level_weights(tensor_map, device=device)
     geometry = prepared.geometry
     report_stage("denoising")
-    denoised = denoise_h3_fl2va(
-        video_patches=prepared.latents.video_patches,
-        audio_rows=prepared.latents.audio_rows,
-        text_condition=text_condition,
-        layout=prepared.layout,
-        time_weights=top_weights.time,
-        input_weights=top_weights.inputs,
-        output_weights=top_weights.outputs,
-        gguf_tensors=tensor_map,
-        num_latent_frames=geometry.latent_frames,
-        latent_height=geometry.latent_height,
-        latent_width=geometry.latent_width,
-        num_audio_latents=geometry.audio_latents,
-        num_inference_steps=num_inference_steps,
-        sigma_sequence=sigma_sequence,
-        condition_video_timestep=settings.KEYFRAME_NOISE_AUG,
-        attention_backend=attention_backend,
-        update_form=update_form,
-        stochastic_sampling=stochastic_sampling,
-        generator=generator,
-        on_step=on_denoise_step,
-        on_transformer_block=on_transformer_block,
-        should_abort=should_abort,
-    )
+    try:
+        denoised = denoise_h3_fl2va(
+            video_patches=prepared.latents.video_patches,
+            audio_rows=prepared.latents.audio_rows,
+            text_condition=text_condition,
+            layout=prepared.layout,
+            time_weights=top_weights.time,
+            input_weights=top_weights.inputs,
+            output_weights=top_weights.outputs,
+            gguf_tensors=tensor_map,
+            num_latent_frames=geometry.latent_frames,
+            latent_height=geometry.latent_height,
+            latent_width=geometry.latent_width,
+            num_audio_latents=geometry.audio_latents,
+            num_inference_steps=num_inference_steps,
+            sigma_sequence=sigma_sequence,
+            condition_video_timestep=settings.KEYFRAME_NOISE_AUG,
+            attention_backend=attention_backend,
+            update_form=update_form,
+            stochastic_sampling=stochastic_sampling,
+            generator=generator,
+            on_step=on_denoise_step,
+            on_transformer_block=on_transformer_block,
+            should_abort=should_abort,
+        )
+    finally:
+        del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
+        _release_cuda()
     audio_latents = denoised.audio_latents
-    del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
-    _release_cuda()
 
     report_stage("video_decoding")
     video_decoder = H3LightVAELiteVideoDecoder(
