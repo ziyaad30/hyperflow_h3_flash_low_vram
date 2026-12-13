@@ -1021,3 +1021,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - First local run exposed that `GGUFReader` returns BF16 tensor payloads as `uint8` byte buffers, not `uint16` arrays. The original test's BF16 loader assumption was incorrect; this was a test-harness decoding error, not a checkpoint failure.
 - Updated `debug/75_block10_adaln_projection.py` to validate the exact byte count and reinterpret the contiguous payload as little-endian 16-bit BF16 words before creating the PyTorch tensor. Stage 75 remains awaiting rerun.
+
+
+## Stage 75 — block 10 AdaLN projection: PASS
+
+- Corrected the GGUF BF16 byte-buffer loader and reran successfully. Actual weight `[96768,16]` and bias `[96768]` produced BF16 projection output.
+- Verified six modulation groups, six timestep/modality rows and the `[6,5376]` group layout. Layout and row-index selection maximum absolute errors were both exactly `0.0`.
+- Confirms the block's AdaLN projection and modality indexing match the reference. Does not yet validate the full transformer block.
+
+## Stage 76 — block 10 SwiGLU MLP composition: AWAITING TEST
+
+- Added `debug/76_block10_swiglu_mlp_composition.py`. Loads actual block-10 Q4_K FC1 down/up and Q6_K FC2 down/up factors, composes both low-rank projections, splits the packed FC1 result into value/gate halves, applies `SiLU(gate) * value`, then composes FC2.
+- Runs a bounded 256-token CUDA forward and checks every intermediate/output shape and finiteness. Uses the existing GGUF dequantizer as the reference weight decoder; no model-wide load or disk writes.
