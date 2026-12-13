@@ -881,3 +881,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/time_embedding.py`: Diffusers-compatible 256D sinusoidal projection (cos then sin), independent current/endpoint timestep MLPs (256 → 5376 → 16), and the HyperFlow gate blend (0.25).
 - Output matches the existing block runtime's expected `temb [num_time_pairs,16]` contract. MLP weights are passed in explicitly; no unverified GGUF names are assumed.
 - Remaining integration: resolve actual checkpoint tensor names/weight mapping, then feed packed latent/text rows into the transformer and connect the two-time Euler updates and VAEs. No generation pass claimed.
+
+
+## Stage 107 — packed multimodal sequence assembly added
+
+- Added `engine/packed_sequence.py` for explicit video/text/audio row scatter into one packed sequence, modality tags, RoPE position assembly, and modality output extraction.
+- Layout must be a complete, non-overlapping partition of the packed sequence; no implicit padding or guessed order is allowed.
+- Next integration work is to bind actual checkpoint input/context/refiner/output weights and connect packed rows to the streamed transformer stack and sampler. Still not an end-to-end generation pass.
