@@ -928,3 +928,13 @@ These rules are instructions to the assistant working on this repository. They a
 
 - The reduced tile configuration still failed during Triton compilation at the `tl.dot` operation on GTX 1650 / SM75. The compact error excerpt does not expose the full compiler diagnostic, so the exact lowering constraint is not assumed.
 - Avoid the dot-based path for now. Stage 66 replaces both dot operations with explicit FP32 reductions, reduces tiles to 4 queries x 16 keys, and keeps the test at 256 tokens with three timing repeats. This isolates correctness and compilation without another large resource request.
+
+
+### Stage 66 — query-tiled online-softmax reduction attention: PASS
+
+- GTX 1650 / SM75, 256 tokens, query tile 4 and key tile 16: max error `9.53674e-7`, RMSE `5.23322e-8`, median `17.723 ms`.
+- Explicit FP32 reductions compile and match PyTorch SDPA. This avoids the failed `tl.dot` path and the earlier shared-memory overrun. Keep this conservative tile configuration for the next validation; do not enlarge tiles yet.
+
+### Stage 67 — query-tiled reduction attention at 512 tokens: AWAITING TEST
+
+- Added `debug/67_triton_query_tiled_reduction_attention_512_tokens.py`. Retains the Stage 66 kernel and 4x16 tiles; only sequence length changes to 512. Three timed repeats, compact JSON, PyTorch SDPA reference.
