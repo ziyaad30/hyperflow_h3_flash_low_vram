@@ -1254,3 +1254,9 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Updated `runtime/h3_block_loader.py`: CUDA Q4_K/Q6_K dense projections and factorized down/up projections now dispatch to Triton; CPU and unsupported formats retain the reference dequantize/F.linear fallback. Fused QKV uses the same projection dispatch path.
 - Added Stage 95 `debug/95_real_gguf_triton_projection_parity.py`: compares actual block-10 Q/K/V, attention output, FC1 and FC2 Triton projections against GGUF reference dequantization at six tokens. Awaiting local execution.
 - Important: Stage 94 was executed before the Triton backend was wired in; Stage 95 validates the new backend independently before rerunning the real block forward through it.
+
+## Stage 95 PASS and Stage 96
+
+- Stage 95 passed on actual block-10 checkpoint projections: Q/K/V/output/FC1 Q4_K and FC2 Q6_K, six tokens. All six Triton outputs matched reference GGUF dequantization; maximum absolute error ranged 1.24e-5 to 1.91e-5, RMSE 1.22e-6 to 3.28e-6. Total 2.454 s, peak VRAM 65.82 MiB.
+- This confirms the newly wired Triton fused decode+linear path for the real factorized projections in block 10. It does not yet prove the full block runtime path or all checkpoint layouts.
+- Added Stage 96 `debug/96_real_gguf_triton_transformer_block.py`: reruns the complete actual block-10 forward with the Triton projection backend enabled. It reports output shape, finite status, elapsed time and peak VRAM. Awaiting local result.
