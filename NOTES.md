@@ -1636,3 +1636,5 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Branch `feature/krea-low-vram-runtime` now changes `triton_linear()` to stage 128 output rows at a time from the mapped GGUF tensor, transfer only that tile, and write each tile's result into the CUDA-resident output. Q4_K and Q6_K decode math is unchanged; factorized projections continue to use their existing two-call path.
 - Implementation commit: `cf757449e1de751401bd94bc58f2fba00e2c802d`.
 - This is a code change, not yet a validated performance or correctness result. Focused Q4_K/Q6_K projection parity validation is required before a full generation comparison. Preserve the successful 4-step 512×288 output as the baseline; do not alter sampler or transformer math.
+
+- Added one focused validation script, `debug/105_tiled_triton_gemm_parity.py`, which checks representative Q4_K factorized-down and Q6_K dense projections against GGUF reference dequantization using the new 128-row path. It emits compact JSON and checks numerical parity; run it once before a full generation comparison. Commit: `cfdefc26f65f2364ee49e05c79cb72e4da4c331e`.
