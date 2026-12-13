@@ -30,11 +30,13 @@ class H3LightVAELiteVideoEncoder:
         device: str | torch.device = "cuda",
         tile_size: int = 256,
         tile_overlap_min: int = 64,
+        encode_seed: int = 42,
     ):
         self.path = str(checkpoint_path)
         self.device = torch.device(device)
         self.tile_size = int(tile_size)
         self.tile_overlap_min = int(tile_overlap_min)
+        self.encode_seed = int(encode_seed)
         if self.tile_size <= 0 or self.tile_overlap_min < 0 or self.tile_size % 16 or self.tile_overlap_min % 16:
             raise ValueError("invalid VAE encoder tile geometry")
         self.weights: dict[str, torch.Tensor] = {}
@@ -253,7 +255,7 @@ class H3LightVAELiteVideoEncoder:
         x = x.squeeze(2)
         moments = self._tiled_encode_moments(x, on_progress, should_abort)
         posterior_mean, posterior_logvar = moments.float().chunk(2, dim=1)
-        generator = torch.Generator(device="cpu").manual_seed(self._ENCODE_SEED)
+        generator = torch.Generator(device="cpu").manual_seed(self.encode_seed)
         noise = torch.randn(posterior_mean.shape, generator=generator, dtype=torch.float32).to(posterior_mean.device)
         latents = posterior_mean + torch.exp(0.5 * posterior_logvar.clamp(-30.0, 20.0)) * noise
         latents = latents.to(torch.float16).float().cpu()
