@@ -1323,3 +1323,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - SDPA comparison: max absolute error 0.2265625; RMSE 0.0008484125; reference RMS 666.3441; normalized RMSE 1.27323e-6. This is strong full-block numerical agreement at the tested sequence length.
 - Peak allocated VRAM: SDPA 2,059.41 MiB; Triton 2,143.41 MiB (Triton +84.00 MiB). Correctness is validated, but Triton has no memory advantage in this test. Keep SDPA as the default/reference; Triton remains selectable.
 - Stage 102 adds a streamed 47-block real-GGUF pass using Triton attention at 128 tokens. It validates that the integrated backend survives the entire stored block sequence with one block runtime resident at a time; it remains synthetic-input component validation, not full FL2VA generation.
+
+
+## Stage 102 PASS — full stored block sequence with Triton attention
+
+- All 47 real GGUF blocks executed sequentially at 128 tokens using integrated Triton BQ4/BK16 attention. Output [128,5376] finite; elapsed 52.606 s; peak CUDA allocation 183.89 MiB.
+- User observed Windows system RAM reach 15.7/15.9 GB during the run. This is a critical host-memory warning despite low CUDA allocation. Do not increase token count or begin full multimodal inference until host-memory pressure is understood and controlled.
+- The current script keeps the GGUFReader and tensor metadata map alive for the entire run. Projection kernels also access memory-mapped GGUF tensor payloads and make bounded host-side copies. The run's final system RAM figure alone cannot distinguish file-backed working-set growth from private allocations.
+- Stage 103 profiles system available RAM, process working set and process private bytes before/after reader creation, tensor indexing and every eight streamed blocks. This is a measurement-only diagnostic; it does not claim a memory fix.
