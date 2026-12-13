@@ -423,3 +423,8 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 60 — tiled online-softmax attention at 1,024 tokens: PASS
 
 - GTX 1650 / SM75, 1,024 tokens, K/V tile 64: max error `7.15256e-7`, RMSE `3.76466e-8`, median `219.402 ms`. Matches PyTorch SDPA. Next test at 4,096 tokens.
+
+
+### Stage 61 — tiled online-softmax attention at 4,096 tokens: PASS
+
+- GTX 1650 / SM75, 4,096 tokens, K/V tile 64: max error `5.96046e-7`, RMSE `3.22498e-8`, median `3.846 s`. Matches PyTorch SDPA. Next test at 8,192 tokens.
