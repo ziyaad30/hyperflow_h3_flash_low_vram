@@ -21,14 +21,14 @@ class H3StreamingBlockRunner:
         tensors: dict[str, Any],
         *,
         device: str | torch.device = "cuda",
-        attention_backend: str = "triton",
+        attention_backend: str = "sdpa",
         trim_block_interval: int = 7,
         trim_enabled: bool = False,
     ):
         self.tensors = tensors
         self.device = torch.device(device)
-        if attention_backend not in ("sdpa", "triton"):
-            raise ValueError("attention_backend must be 'sdpa' or 'triton'")
+        if attention_backend != "sdpa":
+            raise ValueError("only the PyTorch SDPA attention backend is supported")
         self.attention_backend = attention_backend
         if isinstance(trim_block_interval, bool) or int(trim_block_interval) <= 0:
             raise ValueError("trim_block_interval must be a positive integer")
