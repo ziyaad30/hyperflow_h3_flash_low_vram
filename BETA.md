@@ -372,3 +372,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 55 — RoPE and metadata audit: AWAITING TEST
 
 - Added CPU-only `debug/55_inspect_rope_metadata_and_values.py` to report all GGUF metadata keys, exact RoPE inverse frequencies, and attention block-type counts before attention implementation.
+
+
+### Stage 55 — RoPE geometry confirmed: PASS
+
+- GGUF metadata is limited to three generic GGUF keys; exact `rope.inv_freq` values match `theta=10000`, `rope_freq_dim=16`.
+- Upstream HyperFlow-H3 and Diffusers MiniMax-H3 source confirm 56 heads x 128 dimensions, full packed-sequence self-attention, Q/K per-head RMSNorm, 3-axis t/h/w RoPE, split-half rotation on the leading 96 dimensions, and 32 untouched dimensions. RoPE applies to Q and K only.
+
+### Stage 56 — Triton partial 3-axis RoPE kernel parity: AWAITING TEST
+
+- Added CUDA test `debug/56_triton_minimax_h3_partial_rope_4096_tokens.py` comparing Triton with a PyTorch reference at 4096 tokens.
