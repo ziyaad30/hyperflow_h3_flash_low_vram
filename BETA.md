@@ -662,3 +662,6 @@ GTX 1650, 128 tokens: block 0's real Q6_K fused QKV, dense attention output and 
 Run `debug/86_block46_hybrid_integrated_forward.py`. It validates the hybrid layout: fused QKV/output/FC1 plus factorized Q6_K FC2 at rank 3072.
 
 - 2026-12-13: Stage 85 passed; Stage 86 pushed.
+
+
+Stage 86 first attempt: expected-byte validation caught a diagnostic shape mistake for factorized FC2-down. Corrected the FC2-down input dimension from 5376 to the actual MLP inner width 14336 (rank 3072); FC2-up remains `[5376,3072]`. Awaiting rerun; no model pass claimed.
