@@ -297,3 +297,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 48 — factorised V-projection up GEMM: AWAITING TEST
 
 - Next test `blocks.10.attn.v_proj.up.weight`, logical shape `[7168,512]`, at 16,384 tokens against GGUF reference dequantization and PyTorch `F.linear`.
+
+
+### Stage 48 — factorised V-projection up GEMM: PASS
+
+- Corrected V-up logical shape `[7168,512]` passed at 16,384 tokens: max abs error `4.1961670e-5`, RMSE `1.1617161e-6`, median `1.607626 s`, peak VRAM `481.97 MiB`. Initial script attempt was invalid due to an incorrect rank setting; corrected script validates the 2,064,384-byte payload.
+
+### Factorised Q/K/V matrix validation milestone: COMPLETE
+
+- All six Q/K/V down/up factor matrices have independently passed full-shape 16,384-token Triton parity tests at their actual ranks: Q 512/512, K 256/256, V 512/512. Next milestone is sequential down+up composition validation.
