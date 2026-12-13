@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 69: query-tiled online-softmax attention using explicit reductions at 2048 tokens."""
+"""Stage 73: query-tiled online-softmax attention, query tile 8, 16384 tokens."""
 from __future__ import annotations
 import json
 import torch
