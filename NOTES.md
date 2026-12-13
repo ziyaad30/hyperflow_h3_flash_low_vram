@@ -1739,3 +1739,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Found that `psapi.EmptyWorkingSet` was called after every seven stored blocks. Windows can evict resident file-backed pages as well as private pages. The observed trim from 706 MiB to 1 MiB is consistent with evicting the resident GGUF mmap pages, forcing later Q4_K/Q6_K projection reads to fault pages back from disk.
 - Added an explicit `WORKING_SET_TRIM_ENABLED` switch and disabled automatic trimming by default. The trim helper and cadence remain available for controlled future use, but the streaming runner will not call `EmptyWorkingSet` unless explicitly enabled.
 - This is a code-level root-cause candidate supported by the trace and implementation, not yet a measured speedup. Validate with the same 39-frame request and compare block timings after the change. No transformer math, quantization, attention, sampler, or schedule changes.
+
+
+### 2026-12-13 — pressure-aware Windows memory priority
+
+- Kept forced `EmptyWorkingSet()` trimming disabled: it can evict the mmap-backed GGUF pages at arbitrary block boundaries and trigger expensive rereads.
+- Added a Windows process-memory-priority scope around transformer denoising. It temporarily lowers the process memory priority to LOW so Windows can reclaim its resident pages earlier when system RAM is under pressure, without forcibly emptying the working set at fixed intervals. The previous priority is restored afterward; unsupported APIs/platforms fall back safely.
+- This is a pressure hint, not a hard RAM cap or a guarantee against paging. Hardware validation is required to determine whether it prevents system-wide memory pressure without materially slowing generation.
