@@ -744,3 +744,14 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Next validate `blocks.10.attn.v_proj.up.weight`, logical shape `[7,168, 512]`, confirmed by Stage 44 GGUF metadata.
 - Five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON.
+
+
+## Stage 48 — full Q4_K factorised V-projection up matrix at 16,384 tokens: PASS
+
+- `blocks.10.attn.v_proj.up.weight`, logical shape `[7,168, 512]`, passed on GTX 1650 (SM75) at 16,384 tokens. The first attempt was invalid because its test script mistakenly used input rank 256; the corrected script uses rank 512 and validates the actual 2,064,384-byte payload.
+- Corrected run: max absolute error `4.1961670e-5`; RMSE `1.1617161e-6`; median warmed kernel `1.607626 s`; peak allocated VRAM `481.97 MiB`.
+- Passed the `2e-4` tolerance. All six Q/K/V factorised down/up matrices now have independent full-shape 16,384-token parity coverage using their correct GGUF dimensions.
+
+## Stage 49 — fused factorised Q-projection down+up: AWAITING TEST DESIGN
+
+- All six factor matrices have now passed individually. Next milestone is validate the actual factorised Q-projection composition (down then up), including the intermediate rank-512 activation, against a reference that applies the two GGUF matrices sequentially. This tests composition and intermediate precision, not just each GEMM in isolation.
