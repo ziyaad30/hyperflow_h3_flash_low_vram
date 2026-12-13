@@ -26,8 +26,8 @@ class BlockWeights:
 @dataclass(frozen=True)
 class BlockInputs:
     hidden: Tensor                 # [tokens, 5376]
-    temb: Tensor                   # [tokens, 16], two-time timestep embedding
-    modality_ids: Tensor           # [tokens], values 0=video, 1=audio, 2=text
+    temb: Tensor                   # [num_timestep_pairs, 16], two-time embedding
+    adaln_indices: Tensor           # [tokens], timestep_index * 3 + modality_tag
     rope_cos: Tensor
     rope_sin: Tensor
 
@@ -45,21 +45,22 @@ def hyperflow_two_time_embedding(emb_t: Tensor, emb_r: Tensor, gate: float) -> T
         raise ValueError(f"t/r embedding shape mismatch: {tuple(emb_t.shape)} vs {tuple(emb_r.shape)}")
     return emb_t + gate * (emb_r - emb_t)
 
-def adaln_modulate(temb: Tensor, weights: BlockWeights, modality_ids: Tensor,
+def adaln_modulate(temb: Tensor, weights: BlockWeights, adaln_indices: Tensor,
                    phase: str, hidden_size: int = 5376) -> tuple[Tensor, Tensor, Tensor]:
-    """Return shift, scale, gate for MSA or MLP from the 18-way AdaLN output."""
+    """Project each distinct (t,r) once, then select flattened timestep/modality rows."""
     if temb.ndim != 2 or temb.shape[-1] != 16:
-        raise ValueError("timestep embedding must be [tokens,16]")
+        raise ValueError("timestep embedding must be [num_timestep_pairs,16]")
     if weights.adaln_weight.shape != (18 * hidden_size, 16):
         raise ValueError("AdaLN weight must have logical shape [18*hidden_size,16]")
     if weights.adaln_bias.numel() != 18 * hidden_size:
         raise ValueError("AdaLN bias must contain 18*hidden_size values")
     if phase not in ("msa", "mlp"):
         raise ValueError("phase must be 'msa' or 'mlp'")
+    if adaln_indices.ndim != 1:
+        raise ValueError("adaln_indices must be a flat packed-token index")
     projected = F.linear(F.silu(temb), weights.adaln_weight, weights.adaln_bias)
-    projected = projected.reshape(-1, 3, 6, hidden_size)
-    rows = torch.arange(temb.shape[0], device=temb.device)
-    selected = projected[rows, modality_ids.long()]
+    projected = projected.reshape(temb.shape[0] * 3, 6, hidden_size)
+    selected = projected.index_select(0, adaln_indices.long())
     offset = 0 if phase == "msa" else 3
     return selected[:, offset], selected[:, offset + 1], selected[:, offset + 2]
 
@@ -75,12 +76,14 @@ class MiniMaxH3HyperFlowBlock:
             raise ValueError("H3 attention geometry must produce 7168 projection features")
 
     def __call__(self, inputs: BlockInputs) -> Tensor:
-        x, temb, mods = inputs.hidden, inputs.temb, inputs.modality_ids
-        if x.ndim != 2 or x.shape[-1] != 5376 or temb.shape != (x.shape[0], 16):
-            raise ValueError("hidden must be [tokens,5376] and temb [tokens,16]")
-        if mods.shape != (x.shape[0],):
-            raise ValueError("modality_ids must contain one id per token")
-        shift, scale, gate = adaln_modulate(temb, self.weights, mods, "msa")
+        x, temb, indices = inputs.hidden, inputs.temb, inputs.adaln_indices
+        if x.ndim != 2 or x.shape[-1] != 5376 or temb.ndim != 2 or temb.shape[-1] != 16:
+            raise ValueError("hidden must be [tokens,5376] and temb [timestep_pairs,16]")
+        if indices.shape != (x.shape[0],):
+            raise ValueError("adaln_indices must contain one flattened timestep/modality index per token")
+        if indices.numel() and (int(indices.min()) < 0 or int(indices.max()) >= temb.shape[0] * 3):
+            raise ValueError("adaln_indices outside [0, num_timestep_pairs*3)")
+        shift, scale, gate = adaln_modulate(temb, self.weights, indices, "msa")
         n = rms_norm(x, self.weights.norm1_weight, self.eps)
         n = n * (1 + scale) + shift
         qkv = self.project("qkv", n)
@@ -98,7 +101,7 @@ class MiniMaxH3HyperFlowBlock:
         if a.shape != x.shape:
             raise ValueError("attention output projection must return [tokens,5376]")
         h = x + gate * a
-        shift, scale, gate = adaln_modulate(temb, self.weights, mods, "mlp")
+        shift, scale, gate = adaln_modulate(temb, self.weights, indices, "mlp")
         n = rms_norm(h, self.weights.norm2_weight, self.eps)
         n = n * (1 + scale) + shift
         fc = self.project("mlp.fc1", n)
@@ -133,7 +136,7 @@ class MiniMaxH3HyperFlowTransformer:
         for index in range(self.logical_block_count):
             block = self.blocks.get(index)
             if block is not None:
-                block_inputs = BlockInputs(hidden, inputs.temb, inputs.modality_ids,
+                block_inputs = BlockInputs(hidden, inputs.temb, inputs.adaln_indices,
                                            inputs.rope_cos, inputs.rope_sin)
                 hidden = block(block_inputs)
         return hidden
