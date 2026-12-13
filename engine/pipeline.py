@@ -69,6 +69,7 @@ def generate_h3_fl2va(
     device = torch.device(device)
     for path, label in (
         (settings.TRANSFORMER_GGUF, "transformer GGUF"),
+        (settings.TEXT_ENCODER_GGUF, "Qwen3-VL text encoder GGUF"),
         (settings.VIDEO_VAE, "video VAE"),
         (settings.AUDIO_VAE, "audio VAE"),
     ):
