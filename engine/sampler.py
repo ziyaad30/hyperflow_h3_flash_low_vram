@@ -86,8 +86,9 @@ def update_generated_modalities(
     stochastic_sampling: bool = False,
     video_generator: torch.Generator | None = None,
     audio_generator: torch.Generator | None = None,
+    inplace: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Update only generated rows; leading conditioning/reference rows stay bit-identical."""
+    """Update generated rows; optionally reuse input storage to reduce peak memory."""
     if video_latents.ndim < 2 or audio_latents.ndim < 2:
         raise ValueError("video and audio latent tensors must include row and feature dimensions")
     if video_velocity.shape != video_latents.shape or audio_velocity.shape != audio_latents.shape:
@@ -97,8 +98,12 @@ def update_generated_modalities(
     if not 0 <= num_condition_audio_rows <= audio_latents.shape[0]:
         raise ValueError("invalid conditioning audio row count")
 
-    video = video_latents.clone()
-    audio = audio_latents.clone()
+    # In the denoising loop the previous latent state is dead after this
+    # update. Reuse its storage when requested instead of cloning both full
+    # modality tensors; conditioning rows are never written. The default
+    # remains non-mutating for external callers.
+    video = video_latents if inplace else video_latents.clone()
+    audio = audio_latents if inplace else audio_latents.clone()
     video[num_condition_video_rows:] = euler_step(
         video_latents[num_condition_video_rows:], video_velocity[num_condition_video_rows:],
         video_sigma, video_sigma_next, timestep=video_timestep, update_form=update_form,
