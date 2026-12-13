@@ -34,10 +34,11 @@ def main():
                 raise ValueError("test expects explicit empty RoPE placeholders")
             return q,k
         block = MiniMaxH3HyperFlowBlock(weights,project,attention,rope)
-        et, er = w(tokens,16), w(tokens,16)
+        et, er = w(2,16), w(2,16)
         temb = hyperflow_two_time_embedding(et,er,0.25)
-        x, mods = w(tokens,hidden), torch.arange(tokens,device=device) % 3
-        inputs = BlockInputs(x,temb,mods,torch.empty(0,device=device),torch.empty(0,device=device))
+        x = w(tokens,hidden)
+        adaln_indices = torch.arange(tokens,device=device)
+        inputs = BlockInputs(x,temb,adaln_indices,torch.empty(0,device=device),torch.empty(0,device=device))
         stack = MiniMaxH3HyperFlowTransformer(
             {0:block,2:block}, logical_block_count=3, dropped_blocks=(1,)
         )
