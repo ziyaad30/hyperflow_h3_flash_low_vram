@@ -1436,3 +1436,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Corrected `runtime/h3_model_loader.py` to bind those GGUF-native names and logical shapes instead of Diffusers module aliases.
 - Added `runtime/h3_token_refiner_runtime.py`, binding the two `token_refiner.blocks.*` layers, their fused QKV/MLP projections, norms and final norm to the existing GGUF projection dispatch and SDPA/Triton attention.
 - The runtime now has concrete code for top-level model projections and the text refiner. Local tensor suffix/dtype verification remains pending the first invocation against the user's GGUF.
+
+
+## Stage 117 — initial FL2VA latent creation
+
+- Added `engine/latents.py` to draw the video latent tensor `[1,24,T,H,W]`, patchify it to 96-feature video rows, then draw channel-major stereo audio rows `[2*audio_latents,32]`.
+- Draw order matches the upstream H3 pipeline: generated video noise first, generated audio noise second, both float32 and from the same optional generator.
+- This supplies the initial generated streams for the packed forward/sampler loop. Conditioning-image noise and VAE-encoded reference rows are separate and not included in this T2VA baseline helper.
