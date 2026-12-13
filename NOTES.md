@@ -1180,3 +1180,12 @@ The initial corrected output reported factor ranks using `shape[0]`, which is th
 ### Stage 90 — all-block dispatch census and rank validation
 
 The rerun confirms all 47 blocks and all shared tensors. Layout counts: 29 fused/dense/dense/dense, 16 fully factorized, one factorized/factorized/factorized/dense, and one fused/dense/dense/factorized. QKV factor ranks are now correctly reported (e.g. block 1 Q/K/V 768/768/1024; block 2 1792/1792/1792; ranks vary by block). The rerun exposed a remaining diagnostic-only bug: the generic out/FC1/FC2 rank reader still used `shape[0]`; it has now been corrected to `shape[-1]`, consistent with the QKV rank reader. Rerun Stage 90 once more to validate all six factor ranks before using the manifest in a loader. The census itself is valid; no missing shared tensors or unsupported layouts were found.
+
+
+### Stage 90 — final checkpoint-wide dispatch manifest: PASS
+
+Final Stage 90 output confirms all 47 blocks, four layouts, and zero missing shared tensors. Layout counts: 29 fused/dense/dense/dense; 16 fully factorized; one factorized/factorized/factorized/dense; one fused/dense/dense/factorized. Factor ranks are now correct on all six factorized projection families and vary per block (e.g. block 1 Q/K/V/out/FC1/FC2 = 768/768/1024/1792/1792/2560; block 2 = 1792/1792/1792/2304/3328/dense; block 46 FC2 rank 3072). This closes checkpoint inventory and dispatch discovery.
+
+### Stage 91 — generic projection loader added; local smoke pending
+
+Added `runtime/h3_block_loader.py`. It builds each block's dispatch from tensor presence, supports fused QKV, dense projections, and streamed factorized down/up linears without merging factors. Quantized matrices are decoded one projection at a time. Added `debug/91_generic_block_loader_smoke.py` to instantiate all 47 block descriptors and execute QKV/out/FC1/FC2 projections for representative fully-factorized, mixed, fused, and hybrid blocks (1, 2, 3, 46). Await the actual GTX 1650 result before treating runtime projection loading as validated.
