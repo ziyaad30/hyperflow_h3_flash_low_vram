@@ -71,9 +71,9 @@ def generate_h3_fl2va(
 ) -> H3GenerationResult:
     """Generate H3 FL2VA from text, optional first/last keyframes, and audio.
 
-    For image-conditioned requests, text_conditioner must expose Qwen3-VL
-    block-24 vision capture and return image/text token tags through
-    H3TextConditioner.encode (or the equivalent H3TextConditioning object).
+    First/last images are encoded independently by the dedicated LightVAE-Lite
+    encoder. Qwen block-24 conditioning remains text-only by default; an
+    optional vision-aware callback may add image tokens if required.
     """
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
@@ -95,10 +95,6 @@ def generate_h3_fl2va(
     )
     if isinstance(text_conditioner, H3TextConditioner):
         captured = text_conditioner.encode(
-            prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
-        )
-    elif keyframes:
-        captured = text_conditioner(
             prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
         )
     else:
