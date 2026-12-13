@@ -521,3 +521,9 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Next milestone — retained transformer block reconstruction
 
 - Return to the staged plan's Stage 4: map one actual retained block using the checkpoint's tensor names/shapes, source implementation and original logical indices; then validate its complete forward path from projections through normalization/RoPE, attention, MLP, modulation and residuals. Do not claim a full block until the integrated result is tested.
+
+
+### Stage 74 — representative retained block tensor map: AWAITING TEST
+
+- Added `debug/74_inspect_retained_block10_tensor_map.py`. It inventories block 10's actual GGUF tensors, reports logical shapes/types/packed sizes, and checks down/up factor rank compatibility. Read-only; compact JSON; no CUDA or disk writes.
+- Block 10 is selected because its factorised Q/K/V projections have real-checkpoint parity results. This is the first concrete block-reconstruction step; no full-block correctness is claimed yet.
