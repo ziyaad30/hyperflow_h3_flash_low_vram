@@ -1260,3 +1260,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Stage 95 passed on actual block-10 checkpoint projections: Q/K/V/output/FC1 Q4_K and FC2 Q6_K, six tokens. All six Triton outputs matched reference GGUF dequantization; maximum absolute error ranged 1.24e-5 to 1.91e-5, RMSE 1.22e-6 to 3.28e-6. Total 2.454 s, peak VRAM 65.82 MiB.
 - This confirms the newly wired Triton fused decode+linear path for the real factorized projections in block 10. It does not yet prove the full block runtime path or all checkpoint layouts.
 - Added Stage 96 `debug/96_real_gguf_triton_transformer_block.py`: reruns the complete actual block-10 forward with the Triton projection backend enabled. It reports output shape, finite status, elapsed time and peak VRAM. Awaiting local result.
+
+## Stage 96 PASS and Stage 97
+
+- Stage 96 passed: complete actual GGUF block 10 forward using the integrated Triton Q4_K/Q6_K projection backend. Six tokens, two timestep pairs, output [6,5376] finite; 0.314 s and 22.52 MiB peak VRAM.
+- Compared with Stage 94's reference projection path, the measured block forward was 0.654 s / 70.64 MiB; Stage 96 measured 0.314 s / 22.52 MiB. These are individual reported runs, not a controlled repeated benchmark, but show the integrated backend is functioning and substantially reduces temporary VRAM in this test.
+- Added Stage 97 `debug/97_gguf_47_block_inventory.py`: constructs dispatch metadata for every actual GGUF block index 0–46, verifies no index gaps and emits compact layout counts plus per-block layout/rank metadata. Awaiting execution.
+- Do not yet infer original 50-layer logical indices from compressed GGUF names alone. Verify the upstream dropped-block mapping before building the complete logical stack.
