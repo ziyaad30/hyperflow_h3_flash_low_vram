@@ -200,9 +200,21 @@ class H3AudioVAEDecoder:
                 for name, param in module.named_parameters():
                     key = prefix + "." + name
                     matches = [k for k in keys if k == key or k.endswith("." + key)]
-                    if len(matches) != 1:
+                    if len(matches) == 1:
+                        value = f.get_tensor(matches[0])
+                    elif len(matches) == 0 and (name.endswith(".weight_g") or name.endswith(".weight_v")):
+                        raw_name = key[:-2] + "weight"
+                        raw_matches = [k for k in keys if k == raw_name or k.endswith("." + raw_name)]
+                        if len(raw_matches) != 1:
+                            raise KeyError(f"expected one audio VAE tensor for {key}, found {len(matches)}")
+                        raw_weight = f.get_tensor(raw_matches[0]).float()
+                        if name.endswith(".weight_g"):
+                            dims = tuple(range(1, raw_weight.ndim))
+                            value = torch.linalg.vector_norm(raw_weight, dim=dims, keepdim=True)
+                        else:
+                            value = raw_weight
+                    else:
                         raise KeyError(f"expected one audio VAE tensor for {key}, found {len(matches)}")
-                    value = f.get_tensor(matches[0])
                     if tuple(value.shape) != tuple(param.shape):
                         raise ValueError(f"{key} shape {tuple(value.shape)} != {tuple(param.shape)}")
                     param.data.copy_(value.to(device=self.device, dtype=torch.float32))
