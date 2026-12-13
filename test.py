@@ -40,15 +40,15 @@ def main() -> int:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
 
     def on_transformer_block(step: int, stored: int, logical: int) -> None:
-        # Keep output compact while making long denoising blocks observable.
-        if stored == 0 or (stored + 1) % 4 == 0 or stored == 46:
-            report(
-                "block",
-                step=step,
-                stored=stored,
-                logical=logical,
-                elapsed_s=round(time.perf_counter() - started, 1),
-            )
+        # Emit every block so a long-running denoise visibly advances.
+        report(
+            "block",
+            step=step,
+            progress=f"{stored}/47",
+            stored=stored,
+            logical=logical,
+            elapsed_s=round(time.perf_counter() - started, 1),
+        )
 
     def on_mux_frame(frame: int, total: int) -> None:
         if frame == total or frame % 5 == 0:
