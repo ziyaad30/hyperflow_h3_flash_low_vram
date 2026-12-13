@@ -352,3 +352,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 53 — packed factorised QKV output: AWAITING TEST
 
 - Added `debug/53_q4k_factorised_packed_qkv_16384_tokens.py` to write Q, K and V directly into one contiguous `[16384,21504]` output tensor, checking each slice against the independent PyTorch reference.
+
+
+### Stage 53 — packed factorised QKV output: PASS
+
+- Q/K/V sequential down+up results were written directly into a contiguous `[16384,21504]` tensor. All three slices matched the PyTorch references within `2e-4`.
+- Max errors: Q `2.4795532e-5`, K `2.4795532e-5`, V `2.9563904e-5`. Combined median `6.667489 s`; peak VRAM `2184.61 MiB`.
+
+### Stage 54 — attention geometry metadata inspection: AWAITING TEST
+
+- Added CPU-only `debug/54_inspect_attention_geometry.py` to retrieve actual GGUF attention/head/RoPE metadata and tensor shapes before designing the attention kernel. Head geometry will not be guessed from projection widths.
