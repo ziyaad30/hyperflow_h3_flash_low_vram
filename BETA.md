@@ -1208,3 +1208,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 
 - `engine/generation.py` now caches the first H3 token-refiner output and reuses it across all denoising steps. The refiner depends on projected text context, not the changing video/audio timestep, so repeating both quantized refiner blocks per step was unnecessary.
 - This is an execution-work reduction, not a kernel micro-optimization. No generation speedup is claimed until measured on the GTX 1650.
+
+
+## Video decoder temporal RoPE shape correction
+
+- Fixed a video-decoder failure where spatial RoPE coordinates covered only `H*W` tokens while the decoder hidden sequence contained `T*H*W` tokens plus five learned/register suffix tokens.
+- The decoder uses spatial-only RoPE, so the `H*W` coordinate grid is now repeated for each temporal latent slice in `[T,H,W]` flattening order. A runtime assertion checks that RoPE and hidden token lengths agree before transformer blocks execute.
+- This addresses the reported 22-frame failure (`1797` versus `261` tokens) after denoising completed. The code change is pushed, but hardware validation is still required; do not treat decoding as verified until the user runs it.
