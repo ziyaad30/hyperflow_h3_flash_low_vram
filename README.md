@@ -67,3 +67,6 @@ No ComfyUI, Diffusers or HyperFlow runtime imports are used in the production en
 
 
 For a single-call generation-and-save workflow, use `generate_h3_fl2va_to_file(output_path=..., prompt=..., num_frames=...)`. It streams MP4 frames and supports `on_mux_frame` progress plus the same `should_abort` callback used by generation.
+
+
+Progress hooks are available as `on_stage(stage)`, `on_transformer_block(step, stored_block, logical_block)`, `on_denoise_step(step, total_steps)`, `on_video_encoder_progress(tile, stage, residual)`, `on_video_layer(layer)`, `on_audio_progress(channel, stage, block)`, and `on_mux_frame(frame, total_frames)`. Pass one `should_abort()` callback to cancel between work units and remove incomplete MP4 output.
