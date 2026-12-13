@@ -53,7 +53,7 @@ def fail(message: str, code: int = 1) -> None:
 
 
 def initialize_msvc_environment() -> None:
-    """Import the VS 2022 x64 Developer Command Prompt environment into Python."""
+    """Run the same vcvars64.bat used by the VS Developer Command Prompt."""
     vcvars = Path(
         r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools"
         r"\VC\Auxiliary\Build\vcvars64.bat"
@@ -61,46 +61,55 @@ def initialize_msvc_environment() -> None:
     if not vcvars.is_file():
         fail(f"Visual Studio x64 environment script not found: {vcvars}")
 
-    # vcvars64.bat changes the child cmd.exe environment. Emit that environment
-    # and copy it into this Python process so cpp_extension can find cl/link.
-    # Use cmd.exe /c (without /s): the batch path is quoted exactly once.
-    # Do not suppress vcvars output; its banner is harmless and set output
-    # below is parsed only from lines containing an environment assignment.
-    command = f'call "{vcvars}" x64 && set'
+    # Avoid passing an embedded quoted batch path through CreateProcess'
+    # argv quoting. That turns the quotes into literal backslash-quote
+    # characters for cmd.exe on some Python/Windows combinations.
+    # Put the ordinary CALL command in a temporary .cmd file instead.
+    bootstrap_dir = Path(tempfile.gettempdir())
+    bootstrap = bootstrap_dir / f"veda_msvc_env_{os.getpid()}.cmd"
     try:
+        bootstrap.write_text(
+            "@echo off\r\n"
+            f'call "{vcvars}" x64 >nul\r\n'
+            "if errorlevel 1 exit /b %errorlevel%\r\n"
+            "set\r\n",
+            encoding="utf-8",
+        )
         result = subprocess.run(
-            ["cmd.exe", "/d", "/c", command],
+            ["cmd.exe", "/d", "/c", str(bootstrap)],
             capture_output=True,
             text=True,
             check=True,
         )
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or "").strip().splitlines()[-3:]
-        fail("Could not initialise Visual Studio environment: " + " | ".join(detail))
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = ""
+        if isinstance(exc, subprocess.CalledProcessError):
+            detail = (exc.stderr or exc.stdout or "").strip().splitlines()[-3:]
+            detail = " | ".join(detail)
+        fail(f"Could not initialise Visual Studio environment: {exc} {detail}")
+    finally:
+        try:
+            bootstrap.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     for line in result.stdout.splitlines():
-        # cmd.exe may emit drive-current-directory entries such as '=C:=...';
-        # these are not normal environment variables and cannot be assigned.
         if line.startswith("=") or "=" not in line:
             continue
         key, value = line.split("=", 1)
         os.environ[key] = value
 
+    where_exe = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "where.exe"
     check = subprocess.run(
-        ["where.exe", "cl"],
+        [str(where_exe), "cl.exe"],
         capture_output=True,
         text=True,
     )
     if check.returncode != 0:
-        fail("MSVC environment initialised, but 'where cl' still cannot find cl.exe.")
+        fail("vcvars64.bat ran, but where.exe still cannot find cl.exe.")
 
     compiler = check.stdout.strip().splitlines()[0]
-    expected = r"\VC\Tools\MSVC\14.37.32822\bin\Hostx64\x64\cl.exe".lower()
-    if expected not in compiler.lower():
-        print(f"MSVC compiler found: {compiler}")
-    else:
-        print(f"MSVC compiler ready: {compiler}")
-
+    print(f"MSVC compiler ready: {compiler}")
 
 def load_veda_kernel():
     if not torch.cuda.is_available():
