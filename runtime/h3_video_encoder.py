@@ -139,46 +139,54 @@ class _Model(nn.Module):
   return self
 
 
-def _config(metadata):
- if not metadata:
-  raise ValueError("MiniMax-H3 VAE checkpoint has no metadata")
- if "architecture" in metadata:
-  # Compatibility with the earlier standalone encoder checkpoint format.
-  arch=json.loads(metadata["architecture"])
-  cfg=dict(DEFAULT); cfg.update(arch.get("teacher_config",arch))
-  cfg["kept_residual_indices"]=arch.get("kept_residual_indices",cfg.get("kept_residual_indices"))
-  cfg["tile_size"]=arch.get("tile_sample_min_height",cfg.get("tile_size",256))
-  cfg["tile_overlap"]=arch.get("tile_sample_min_overlap_height",cfg.get("tile_overlap",64))
- elif "minimax_h3_video_vae" in metadata:
-  # Native MiniMax-H3 single-file VAE metadata. The encoder is the original
-  # MiniMax causal 3D CNN; the LightVAE replacement affects the decoder.
-  wrapper=json.loads(metadata["minimax_h3_video_vae"])
-  cfg=dict(DEFAULT)
-  cfg.update(wrapper.get("source_config",wrapper))
-  cfg["latents_mean"]=wrapper.get("latents_mean",cfg["latents_mean"])
-  cfg["latents_std"]=wrapper.get("latents_std",cfg["latents_std"])
-  cfg.pop("kept_residual_indices",None)
- else:
+def _config(metadata, tensor_keys):
+ if not metadata or "minimax_h3_video_vae" not in metadata:
   raise ValueError("Unsupported MiniMax-H3 VAE metadata; expected minimax_h3_video_vae")
- if math.prod(cfg["spatial_downsample_factors"])!=16: raise ValueError("H3 encoder spatial compression must be 16")
+ wrapper=json.loads(metadata["minimax_h3_video_vae"])
+ source=wrapper.get("source_config") or {}
+ cfg=dict(DEFAULT)
+ # The published H3 VAE metadata uses the native encoder names (ch/ch_mult/
+ # space_down/time_down), not this standalone module's config field names.
+ ch=int(source.get("ch",128))
+ ch_mult=tuple(source.get("ch_mult",(1,2,2,4,4,8)))
+ cfg["block_out_channels"]=tuple(ch*m for m in ch_mult)
+ cfg["spatial_downsample_factors"]=tuple(source.get("space_down",(2,2,2,2,1,1)))
+ cfg["temporal_downsample_factors"]=tuple(source.get("time_down",(1,2,2,1,1,1)))
+ cfg["layers_per_block"]=int(source.get("num_res_blocks",2))
+ cfg["in_channels"]=3
+ cfg["latent_channels"]=24
+ cfg["latents_mean"]=wrapper.get("latents_mean",cfg["latents_mean"])
+ cfg["latents_std"]=wrapper.get("latents_std",cfg["latents_std"])
+ # LightVAE Lite prunes most residual blocks to their shortcut path.
+ # The reference loader identifies full blocks by the presence of conv1.weight.
+ kept=[]
+ for key in tensor_keys:
+  if key.startswith("encoder.down.") and key.endswith(".conv1.weight"):
+   parts=key.split(".")
+   if len(parts)>=6 and parts[3]=="block":
+    kept.append(int(parts[2])*cfg["layers_per_block"]+int(parts[4]))
+ cfg["kept_residual_indices"]=sorted(set(kept))
+ cfg["tile_size"]=256
+ cfg["tile_overlap"]=64
+ if math.prod(cfg["spatial_downsample_factors"])!=16:
+  raise ValueError("H3 encoder spatial compression must be 16")
  if len(cfg["latents_mean"])!=cfg["latent_channels"] or len(cfg["latents_std"])!=cfg["latent_channels"]:
   raise ValueError("H3 encoder latent statistics mismatch")
  return cfg
 
 
 def _native_encoder_key(key):
- # Native AutoencoderKLMiniMaxH3 names -> this standalone encoder's module names.
+ # Names match the native MiniMax H3 EncoderFCN3D tree.
  parts=key.split(".")
- if len(parts)>=3 and parts[0]=="encoder" and parts[1]=="down":
+ if len(parts)>=6 and parts[0]=="encoder" and parts[1]=="down":
   stage=parts[2]
-  if len(parts)>=6 and parts[3]=="block":
+  if parts[3]=="block":
    block=parts[4]
    module=parts[5]
-   module_map={"norm 1":"norm1","norm 2":"norm2","conv 1":"conv1",
-               "conv 2":"conv2","nin_shortcut":"conv_shortcut"}
+   module_map={"nin_shortcut":"conv_shortcut"}
    module=module_map.get(module,module)
    return ".".join(("encoder","down_blocks",stage,"resnets",block,module,*parts[6:]))
-  if len(parts)>=6 and parts[3]=="downsample" and parts[4]=="conv":
+  if parts[3]=="downsample" and parts[4]=="conv":
    return ".".join(("encoder","down_blocks",stage,"downsamplers","0","conv",*parts[5:]))
  return key
 
@@ -228,7 +236,7 @@ class H3LightVAELiteVideoEncoder:
   if posterior_mode not in ("sample","mean"): raise ValueError("posterior_mode must be sample or mean")
   if not self.path.is_file(): raise FileNotFoundError(f"H3 keyframe encoder checkpoint not found: {self.path}")
   with safe_open(str(self.path),framework="pt",device="cpu") as f:
-   cfg=_config(f.metadata() or {})
+   cfg=_config(f.metadata() or {}, f.keys())
    with torch.device("meta"): self.model=_Model(cfg)
    state={"latents_mean":torch.tensor(cfg["latents_mean"],dtype=torch.float32),
           "latents_std":torch.tensor(cfg["latents_std"],dtype=torch.float32)}
