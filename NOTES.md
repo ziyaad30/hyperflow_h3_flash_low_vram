@@ -1210,3 +1210,16 @@ The target remains a complete standalone FL2VA generator, not a block-test suite
 5. LoRA: compatible adapter discovery, mapping to logical projections, scale/enable/unload and numerical validation.
 6. Validate actual end-to-end output, then resolution and duration scaling toward 512x288 at 24 FPS and up to 20 seconds. No duration or step support is claimed before tests.
 All runtime code remains standalone; no ComfyUI, Diffusers or HyperFlow imports.
+
+
+## 2026-12-13 — Stage 91 PASS; first transformer block implementation
+
+- User supplied Stage 91 result: `status=ok`, all 47 blocks dispatched, four layout families correctly detected. Factorised projection ranks match the corrected Stage 90 census; block 1 ranks Q/K/V 768/768/1024, output/FC1/FC2 1792/1792/2560; block 2 output/FC1 2304/3328; block 46 FC2 3072.
+- Stage 91 is a reusable dispatcher validation, not a full transformer pass.
+- Added `engine/transformer_block.py`: standalone MiniMax-H3 HyperFlow block math with injected projection, attention and RoPE backends. Includes two-time embedding interpolation, 18-way modality AdaLN selection, RMSNorm, QKV split, Q/K normalization, RoPE hook, noncausal attention hook, attention residual and SwiGLU MLP residual.
+- AdaLN uses checkpoint logical projection shape [18*5376,16] and three modality banks × six modulation vectors. Two-time embeddings are [tokens,16]. Confirm exact source/checkpoint conventions with subsequent real-tensor integration; this is a component implementation, not yet a validated full forward.
+- Added `debug/92_h3_transformer_block_contract.py` for a synthetic integrated block contract. Awaiting local execution. It is not a real GGUF transformer pass.
+- Project target name is **MiniMax-H3 HyperFlow FL2VA**. Do not shorten or rename the product in user-facing updates.
+
+### Remaining product scope (not optional)
+Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block transformer and retained/dropped block mapping; video/audio/text input projections and token refiner; packed multimodal sequence/index construction; two-time HyperFlow conditioning and schedule; video/audio output heads; Qwen3-VL conditioning; video/audio VAEs; low-VRAM streaming/offload and Triton quantized execution; first-class LoRA; generation/muxing and measured resolution/duration validation. Stage-level block tests are component checks only. The first end-to-end milestone is text-to-audio-video generation.
