@@ -1132,3 +1132,12 @@ The complete hybrid block-46 path passed on the GTX 1650 at 128 tokens. Fused Q6
 ### Stage 87 — all-factorized block-1 integrated forward: AWAITING TEST
 
 `debug/87_block1_integrated_forward.py` tests block 1, where all six projections are factorized Q6_K with distinct ranks: Q/K 768, V 1024, attention output 1792, FC1 1792 and FC2 2560. It validates generic per-projection rank and quant dispatch rather than reusing block-10 assumptions.
+
+
+### Stage 87 — all-factorized block-1 integrated forward: PASS
+
+Block 1's complete all-factorized Q6_K path passed on the GTX 1650 at 128 tokens. Q/K ranks 768, V 1024, attention output 1792, FC1 1792 and FC2 2560; finite `[128,5376]` output. Runtime 0.1095 s; peak allocated VRAM 703.97 MiB. Stage 88 now tests a different mixed layout: factorized Q/K/V/output/FC1 with dense Q6_K FC2 in block 2.
+
+### Stage 88 — block-2 factorized-attention/dense-FC2 integrated forward: AWAITING TEST
+
+`debug/88_block2_mixed_integrated_forward.py` tests Q4_K factorized attention Q/K/V/output and FC1 at their actual ranks (1792, 1792, 1792, 2304 and 3328), followed by the real dense Q6_K FC2. This validates a distinct mixed projection layout.
