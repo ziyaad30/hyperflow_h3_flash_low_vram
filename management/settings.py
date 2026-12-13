@@ -8,7 +8,9 @@ TRANSFORMER_GGUF = MODEL_ROOT / "diffusion_models" / "minimax_h3_fl2va_hyperflow
 TEXT_ENCODER_GGUF = MODEL_ROOT / "text_encoders" / "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
 CLIP_PROJECTION = MODEL_ROOT / "clip_projections" / "mmh3-4b-ClipProj-v3.1.safetensors"
 VIDEO_VAE = MODEL_ROOT / "vae" / "minimax_h3_lightvae_lite_vae_int8_convrot.safetensors"
-VIDEO_ENCODER_VAE = MODEL_ROOT / "vae" / "lightvae-lite-h3-encoder.safetensors"
+# The installed MiniMax-H3 LightVAE checkpoint is used for both decode and
+# first/last-frame encoding; keep one authoritative local checkpoint path.
+VIDEO_ENCODER_VAE = VIDEO_VAE
 AUDIO_VAE = MODEL_ROOT / "vae" / "minimax_h3_audio_vae_fp32.safetensors"
 
 DEVICE = "cuda"
