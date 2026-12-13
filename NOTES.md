@@ -755,3 +755,10 @@ These rules are instructions to the assistant working on this repository. They a
 ## Stage 49 — fused factorised Q-projection down+up: AWAITING TEST DESIGN
 
 - All six factor matrices have now passed individually. Next milestone is validate the actual factorised Q-projection composition (down then up), including the intermediate rank-512 activation, against a reference that applies the two GGUF matrices sequentially. This tests composition and intermediate precision, not just each GEMM in isolation.
+
+
+## Stage 49 — sequential Q4_K factorised Q-projection down+up at 16,384 tokens: AWAITING TEST
+
+- Validate the actual composition for `blocks.10.attn.q_proj.down.weight` `[512,5376]` followed by `blocks.10.attn.q_proj.up.weight` `[7168,512]`.
+- Both Triton GEMMs execute sequentially with the intermediate rank-512 activation retained on GPU. Compare the final output against sequential PyTorch `F.linear` using independently GGUF-dequantized reference weights.
+- Five warmed end-to-end repeats; report combined time, final-output max absolute error/RMSE and peak allocated VRAM. Acceptance tolerance: `2e-4` max absolute error.
