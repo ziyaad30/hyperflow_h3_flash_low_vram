@@ -1039,3 +1039,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `generate_h3_fl2va_to_file` to connect the complete generation pipeline with the streaming MP4 writer.
 - Supports mux-frame progress and cancellation. The tensor-returning generation API remains available.
 - End-to-end local execution is still pending; this API addition is not a test pass.
+
+
+## Stage 129 — 22-frame end-to-end smoke test: BLOCKED / FIX PUSHED
+
+- User's 512×288, 22-frame, one-step run completed Qwen conditioning and transformer loading, then entered denoising.
+- Triton JIT failed because BF16 PTX instructions require SM80+, but the GTX 1650 is SM75.
+- Fixed the Q4_K/Q6_K Triton GEMM boundary to pass FP32 activations into the kernels and cast results back to the source dtype.
+- Awaiting rerun of the same smoke test. The full FL2VA pipeline has not passed yet.
