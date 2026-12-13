@@ -107,6 +107,16 @@ def triton_linear(
     nb = cols // 256
     tile_rows = int(tile_rows)
 
+    # Allocate one bounded CUDA staging buffer per linear invocation. Every
+    # tile copy and its Triton consumer are queued on the current stream, so
+    # the next tile cannot overwrite this buffer until the prior kernel has
+    # consumed it. This avoids a fresh CUDA allocation/free for every tile and
+    # remains safe for concurrent calls because the scratch buffer is local.
+    staging_capacity = min(tile_rows, rows) * expected_row_bytes
+    raw_staging = torch.empty(
+        (staging_capacity,), device=x.device, dtype=torch.uint8
+    )
+
     for row_start in range(0, rows, tile_rows):
         row_stop = min(row_start + tile_rows, rows)
         raw_tile_np = raw_matrix[row_start:row_stop]
@@ -118,9 +128,11 @@ def triton_linear(
                 message="The given NumPy array is not writable.*",
                 category=UserWarning,
             )
-            raw_tile = torch.from_numpy(raw_tile_np.reshape(-1))
-        raw_tile = raw_tile.to(device=x.device)
+            raw_tile_cpu = torch.from_numpy(raw_tile_np.reshape(-1))
         tile_n = row_stop - row_start
+        tile_bytes = tile_n * expected_row_bytes
+        raw_tile = raw_staging[:tile_bytes]
+        raw_tile.copy_(raw_tile_cpu)
 
         if qname == "Q4_K":
             _q4k_linear[
@@ -136,6 +148,6 @@ def triton_linear(
                 raw_tile, m, y, nb, cols, tile_n, rows, row_start,
                 m.shape[0], num_warps=4,
             )
-        del raw_tile, raw_tile_np
+        del raw_tile_cpu, raw_tile_np, raw_tile
 
     return y.reshape(*x.shape[:-1], rows).to(x.dtype)
