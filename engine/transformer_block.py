@@ -40,6 +40,14 @@ def qk_rms_norm(x: Tensor, weight: Tensor, eps: float = 1e-5) -> Tensor:
     # x: [tokens, heads, head_dim]
     return rms_norm(x, weight, eps)
 
+
+def h3_swiglu(x: Tensor) -> Tensor:
+    """MiniMax-H3 GGUF FC1 stores the fused SwiGLU halves as [gate, value]."""
+    if x.ndim < 1 or x.shape[-1] % 2:
+        raise ValueError("H3 SwiGLU input width must be divisible by two")
+    gate, value = x.chunk(2, dim=-1)
+    return F.silu(gate) * value
+
 def hyperflow_two_time_embedding(emb_t: Tensor, emb_r: Tensor, gate: float) -> Tensor:
     if emb_t.shape != emb_r.shape:
         raise ValueError(f"t/r embedding shape mismatch: {tuple(emb_t.shape)} vs {tuple(emb_r.shape)}")
@@ -109,8 +117,8 @@ class MiniMaxH3HyperFlowBlock:
         fc = self.project("mlp.fc1", n)
         if fc.shape[-1] != 28672:
             raise ValueError("H3 SwiGLU fc1 must return 28672 features")
-        value, gate_part = fc.chunk(2, dim=-1)
-        mlp = F.silu(gate_part) * value
+        # The original H3 GGUF stores FC1 halves as [gate, value].
+        mlp = h3_swiglu(fc)
         mlp = self.project("mlp.fc2", mlp)
         if mlp.shape != h.shape:
             raise ValueError("MLP fc2 must return [tokens,5376]")
