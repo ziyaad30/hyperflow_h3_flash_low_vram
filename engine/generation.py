@@ -97,8 +97,11 @@ def denoise_h3_fl2va(
     if layout.text_indices.numel() != text_condition.shape[0]:
         raise ValueError("layout text row count does not match text_condition")
 
-    raw_grid = sigma_grid(num_inference_steps) if sigma_sequence is None else torch.as_tensor(
-        sigma_sequence, dtype=torch.float32
+    # Normalize both canonical tuple grids and custom sequences to the same
+    # tensor representation before validation and denoising.
+    raw_grid = torch.as_tensor(
+        sigma_grid(num_inference_steps) if sigma_sequence is None else sigma_sequence,
+        dtype=torch.float32,
     ).flatten()
     if raw_grid.numel() < 2:
         raise ValueError("custom sigma_sequence must contain at least two values")
