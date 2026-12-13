@@ -665,3 +665,14 @@ Run `debug/86_block46_hybrid_integrated_forward.py`. It validates the hybrid lay
 
 
 Stage 86 first attempt: expected-byte validation caught a diagnostic shape mistake for factorized FC2-down. Corrected the FC2-down input dimension from 5376 to the actual MLP inner width 14336 (rank 3072); FC2-up remains `[5376,3072]`. Awaiting rerun; no model pass claimed.
+
+
+### Stage 86 — hybrid block-46 integrated forward: PASS
+
+GTX 1650, 128 tokens: hybrid block 46 passed with fused Q6_K QKV/output/FC1 and factorized Q6_K FC2 (rank 3072). Output `[128,5376]` finite; runtime 3.1952 s; peak allocated VRAM 643.87 MiB. The prior failure was a diagnostic input-dimension mistake, corrected before this successful run.
+
+### Stage 87 — all-factorized block-1 integrated forward: AWAITING TEST
+
+Run `debug/87_block1_integrated_forward.py`. This block uses Q6_K factors with distinct ranks across Q/K/V, attention output, FC1 and FC2; it validates per-projection rank handling.
+
+- 2026-12-13: Stage 86 passed; Stage 87 pushed.
