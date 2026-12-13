@@ -407,3 +407,9 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 58 — compile correction
 
 - Fixed the Triton attention scale expression: cast the constexpr head dimension into a float32 scalar before `tl.sqrt`. This resolves the reported integer-operand compilation error. Hardware rerun is pending; no parity result is claimed.
+
+
+### Stage 58 — full non-causal self-attention: PASS
+
+- 256-token GTX 1650 / SM75 parity against PyTorch SDPA passed: max error `1.13249e-6`, RMSE `5.20605e-8`, median `16.802 ms`.
+- Correctness established for the bounded direct kernel. Online-softmax tiling remains necessary for scalable sequence lengths.
