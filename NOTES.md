@@ -1007,3 +1007,11 @@ These rules are instructions to the assistant working on this repository. They a
 - Block 10 is the representative target because its real factorised Q/K/V projections have already been independently validated. This diagnostic establishes the complete stored block inventory before reconstructing its forward path; it does not claim a transformer block has been implemented or validated.
 - Output is one compact JSON line, capped at 32 tensor records; read-only, no CUDA allocation and no disk writes.
 - After the result, map each stored tensor to the corresponding source module/operation and identify any missing or identity-only components before writing the first integrated block test.
+
+
+## Stage 75 — block 10 AdaLN projection: AWAITING TEST
+
+- Added `debug/75_block10_adaln_projection.py` using the actual block-10 BF16 AdaLN weight and bias from the canonical GGUF.
+- Validates the reference FP32-SiLU → BF16 linear projection, the `[timestep, modality, six modulation groups, hidden]` reshape/order, and `timestep_index * 3 + token_tag` row selection against the source implementation.
+- Uses two deterministic synthetic time embeddings; no model-wide loading, CUDA allocation, or disk writes. Emits one compact JSON line.
+- Stage 74 confirms the block's six factorised linears and both RMSNorm vectors; this stage validates the block's conditioning path before assembling its attention and SwiGLU residual path.
