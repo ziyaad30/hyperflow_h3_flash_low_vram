@@ -1350,3 +1350,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - No Diffusers or HyperFlow runtime imports were introduced.
 - The schedule API rejects zero/negative steps. Canonical grids remain the upstream-supported 4/6/8 choices; arbitrary custom sigma sequences can be passed to `shift_sigmas` and are not silently fabricated.
 - This implements the sampler's time-plan layer only. It is not yet wired to a real timestep embedder, packed latent transformer input, Euler update, or VAE decode. No generation success is claimed.
+
+
+
+## Stage 106 — standalone HyperFlow timestep embedding
+
+- Added `engine/time_embedding.py` implementing the exact unscaled sinusoidal timestep projection (256 dimensions, cos-then-sin, downscale frequency shift 0) and the two independent timestep MLPs (256 → 5376 → 16).
+- Implements the HyperFlow endpoint blend `emb_t + 0.25 * (emb_r - emb_t)`, producing the `[num_time_pairs,16]` tensor consumed by the existing AdaLN block path.
+- Weight tensors are injected explicitly; the module does not guess GGUF tensor names or materialize model weights. This keeps checkpoint mapping separate until exact GGUF names/shapes are verified.
+- No Diffusers/HyperFlow imports and no profiling-only test added. This is a real conditioning component, not end-to-end generation.
