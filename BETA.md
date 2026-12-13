@@ -1102,3 +1102,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Defaults are set to the diagnostic prompt “A woman with blonde hair looks at the camera.”, 512×288, 39 frames, and one explicit diagnostic sigma interval `(1.0, 0.0)`. The official 4/6/8-step schedules remain selectable and unchanged.
 - UI includes all generation inputs, optional first/last frame uploads, live HH:MM:SS elapsed time, total transformer-block progress, stage reporting, cancel, and embedded MP4 playback.
 - No local UI or generation test is claimed yet. User validation of the 39-frame render and elapsed time is pending.
+
+
+## Stage 137 — live ETA added
+
+- The demo monitor now shows elapsed time and a live transformer ETA. ETA timing begins at the first completed block and updates from the observed block rate, excluding pre-denoising setup.
+- The estimate is shown only while transformer blocks remain; it clears when denoising finishes so it is not mistaken for a whole-pipeline ETA during VAE decode/mux.
+- Pushed to main. Local UI validation is pending.
