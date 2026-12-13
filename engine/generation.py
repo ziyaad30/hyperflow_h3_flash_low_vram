@@ -1,7 +1,7 @@
 """Complete FL2VA two-schedule denoising loop around the standalone transformer."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 import torch
@@ -59,6 +59,7 @@ def denoise_h3_fl2va(
     latent_width: int,
     num_audio_latents: int,
     num_inference_steps: int = DEFAULT_STEPS,
+    sigma_sequence: Sequence[float] | torch.Tensor | None = None,
     stored_block_indices: Iterable[int] = range(47),
     dropped_blocks: Iterable[int] = (6, 21, 22),
     attention_backend: str = "triton",
@@ -92,7 +93,11 @@ def denoise_h3_fl2va(
     if layout.text_indices.numel() != text_condition.shape[0]:
         raise ValueError("layout text row count does not match text_condition")
 
-    raw_grid = sigma_grid(num_inference_steps)
+    raw_grid = sigma_grid(num_inference_steps) if sigma_sequence is None else torch.as_tensor(
+        sigma_sequence, dtype=torch.float32
+    ).flatten()
+    if raw_grid.numel() < 2:
+        raise ValueError("custom sigma_sequence must contain at least two values")
     video_sigmas = shift_sigmas(raw_grid, VIDEO_SHIFT)
     audio_sigmas = shift_sigmas(raw_grid, AUDIO_SHIFT)
     video_times = 1.0 - video_sigmas
