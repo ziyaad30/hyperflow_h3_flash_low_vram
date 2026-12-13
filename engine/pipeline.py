@@ -134,11 +134,20 @@ def generate_h3_fl2va(
         tile_overlap_min=settings.VIDEO_TILE_OVERLAP,
     )
     video = video_decoder.decode(denoised.video_latents, on_layer=on_video_layer)
+    if video.shape[2] != geometry.aligned_frames:
+        raise RuntimeError(
+            f"video VAE decoded {video.shape[2]} frames; expected {geometry.aligned_frames}"
+        )
     del video_decoder, denoised
     _release_cuda()
 
     audio_decoder = H3AudioVAEDecoder(settings.AUDIO_VAE, device=device)
     audio = audio_decoder.decode(audio_latents)
+    expected_samples = geometry.audio_latents * 800
+    if audio.shape[-1] != expected_samples:
+        raise RuntimeError(
+            f"audio VAE decoded {audio.shape[-1]} samples; expected {expected_samples}"
+        )
     del audio_latents
     del audio_decoder
     _release_cuda()
