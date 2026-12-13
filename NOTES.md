@@ -1710,3 +1710,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - The 128-row implementation launched a separate Triton kernel for every output-row tile, while each kernel iterated across the full quantized input width. This multiplied launch overhead per projection and had no measured speedup on the GTX 1650.
 - Restored one full packed-projection transfer and one Triton launch per projection, matching the previously working implementation. This intentionally trades VRAM use for avoiding the unvalidated launch overhead; the user's 4GB device must validate memory headroom.
 - Kept transformer math, sampler, schedules, progress callbacks, and the confirmed 512×288 quality baseline unchanged. No tiling tests requested or added.
+
+
+### Performance correction — cache timestep-independent text refinement (2026-12-13)
+
+- Found a second major avoidable cost in `engine/generation.py`: `run_h3_packed_transformer()` called `project_modality_inputs(..., refine_text=...)` on every denoising step, so both quantized H3 token-refiner blocks were executed repeatedly on identical timestep-independent text context.
+- Added a generation-lifetime cache around the token-refiner callback. The first forward computes the refined context; subsequent denoising steps reuse the exact tensor. The context projection remains in its existing location, and video/audio projections, transformer math, schedules and sampler are unchanged.
+- This follows the Krea conditioning structure, where text fusion/refinement is completed once before the DiT denoising stack. Hardware speedup is not yet measured; the user's next generation is the validation.
