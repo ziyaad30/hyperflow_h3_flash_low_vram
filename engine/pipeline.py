@@ -64,6 +64,7 @@ def generate_h3_fl2va(
     attention_backend: str = settings.ATTENTION_BACKEND,
     stochastic_sampling: bool = False,
     update_form: str = "blend",
+    on_stage: Callable[[str], None] | None = None,
     on_denoise_step: Callable[[int, int], None] | None = None,
     on_transformer_block: Callable[[int, int, int], None] | None = None,
     on_video_encoder_progress: Callable[[int, int, int], None] | None = None,
@@ -80,6 +81,14 @@ def generate_h3_fl2va(
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
     device = torch.device(device)
+
+    def report_stage(name: str) -> None:
+        if should_abort is not None and should_abort():
+            raise InterruptedError("H3 FL2VA generation cancelled")
+        if on_stage is not None:
+            on_stage(name)
+
+    report_stage("qwen_conditioning")
     if text_conditioner is None:
         capture = H3QwenBlock24Capture(
             settings.TEXT_ENCODER_GGUF,
@@ -144,6 +153,7 @@ def generate_h3_fl2va(
 
     condition_latents = []
     if keyframes:
+        report_stage("keyframe_encoding")
         _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
         encoder = H3LightVAELiteVideoEncoder(
             settings.VIDEO_ENCODER_VAE,
@@ -179,10 +189,12 @@ def generate_h3_fl2va(
         device=device,
     )
 
+    report_stage("transformer_loading")
     reader = GGUFReader(str(settings.TRANSFORMER_GGUF), mode="r")
     tensor_map = {str(t.name): t for t in reader.tensors}
     top_weights = load_h3_top_level_weights(tensor_map, device=device)
     geometry = prepared.geometry
+    report_stage("denoising")
     denoised = denoise_h3_fl2va(
         video_patches=prepared.latents.video_patches,
         audio_rows=prepared.latents.audio_rows,
@@ -211,6 +223,7 @@ def generate_h3_fl2va(
     del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
     _release_cuda()
 
+    report_stage("video_decoding")
     video_decoder = H3LightVAELiteVideoDecoder(
         settings.VIDEO_VAE,
         device=device,
@@ -229,6 +242,7 @@ def generate_h3_fl2va(
     del video_decoder, denoised
     _release_cuda()
 
+    report_stage("audio_decoding")
     audio_decoder = H3AudioVAEDecoder(settings.AUDIO_VAE, device=device)
     audio = audio_decoder.decode(
         audio_latents, on_progress=on_audio_progress, should_abort=should_abort
@@ -243,6 +257,7 @@ def generate_h3_fl2va(
     del audio_latents, audio_decoder
     _release_cuda()
 
+    report_stage("complete")
     return H3GenerationResult(
         geometry=geometry,
         video=video,
