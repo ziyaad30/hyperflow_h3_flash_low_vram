@@ -866,3 +866,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - System RAM increased from 11.36 GB used (4.50 GB available) to 15.35 GB used (0.51 GB available). The process working-set/private counters returned invalid 0.0 GB readings, so source attribution remains unresolved.
 - Removed an unnecessary full-size CPU copy from the Triton GGUF projection path. The mapped tensor payload is now viewed by PyTorch and transferred directly to CUDA; Triton only reads it. This should reduce transient host-memory duplication.
 - No further profiling-only test has been added. The change is awaiting validation during the next meaningful runtime execution; no RAM reduction or full FL2VA success is claimed yet.
+
+
+## Stage 105 — standalone two-time schedule added
+
+- Added `engine/schedule.py`: official canonical 4/6/8-step sigma grids, video/audio sigma shifts, and packed-row (t,r) planning with conditioning video/audio rows pinned as specified by the upstream recipe.
+- The module is standalone and imports no Diffusers/HyperFlow runtime code. It rejects non-positive step counts and does not invent unsupported canonical grids.
+- Still outstanding: timestep embedding, real packed multimodal latent inputs, transformer stack mapping, two-time Euler updates, and video/audio VAE decoding. This is a sampler foundation, not an FL2VA generation pass.
