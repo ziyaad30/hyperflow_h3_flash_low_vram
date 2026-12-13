@@ -26,9 +26,9 @@ class H3TokenRefinerRuntime:
         attention_backend: str = "sdpa",
     ):
         self.device = torch.device(device)
-        if attention_backend not in ("sdpa", "triton"):
-            raise ValueError("attention_backend must be 'sdpa' or 'triton'")
-        self.attention_backend = attention_backend
+        if attention_backend != "sdpa":
+            raise ValueError("only the PyTorch SDPA attention backend is supported")
+        self.attention_backend = "sdpa"
         blocks = []
         for index in range(2):
             prefix = f"token_refiner.blocks.{index}."
@@ -67,9 +67,6 @@ class H3TokenRefinerRuntime:
                 return apply_linear(x, spec)
 
             def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-                if self.attention_backend == "triton" and q.is_cuda:
-                    from runtime.h3_triton_attention import triton_attention
-                    return triton_attention(q, k, v)
                 qh = q.permute(1, 0, 2).unsqueeze(0)
                 kh = k.permute(1, 0, 2).unsqueeze(0)
                 vh = v.permute(1, 0, 2).unsqueeze(0)
