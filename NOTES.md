@@ -1015,3 +1015,9 @@ These rules are instructions to the assistant working on this repository. They a
 - Validates the reference FP32-SiLU → BF16 linear projection, the `[timestep, modality, six modulation groups, hidden]` reshape/order, and `timestep_index * 3 + token_tag` row selection against the source implementation.
 - Uses two deterministic synthetic time embeddings; no model-wide loading, CUDA allocation, or disk writes. Emits one compact JSON line.
 - Stage 74 confirms the block's six factorised linears and both RMSNorm vectors; this stage validates the block's conditioning path before assembling its attention and SwiGLU residual path.
+
+
+### Stage 75 correction — BF16 byte storage
+
+- First local run exposed that `GGUFReader` returns BF16 tensor payloads as `uint8` byte buffers, not `uint16` arrays. The original test's BF16 loader assumption was incorrect; this was a test-harness decoding error, not a checkpoint failure.
+- Updated `debug/75_block10_adaln_projection.py` to validate the exact byte count and reinterpret the contiguous payload as little-endian 16-bit BF16 words before creating the PyTorch tensor. Stage 75 remains awaiting rerun.
