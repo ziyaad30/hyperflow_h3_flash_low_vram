@@ -1691,3 +1691,5 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Q4_K/Q6_K weight decoding, accumulation order, tile geometry, and sampler/transformer math are unchanged. These changes reduce avoidable activation memory traffic across every quantized projection.
 - Commits: `06c40eb` (native-dtype activation input), `7237b13` (native-dtype output storage).
 - Hardware validation and the 512×288 generation comparison are pending; no speedup or parity result is claimed yet.
+
+- Compatibility safeguard added after reviewing the target GPU: native BF16 projection buffers are used only on CUDA capability 8.0+; SM75/Turing (the GTX 1650 target) retains the original FP32 activation and output staging path. This avoids relying on unsupported native BF16 conversion on the target architecture. Commit: `de1321d`.
