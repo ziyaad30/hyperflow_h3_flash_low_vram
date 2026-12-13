@@ -980,3 +980,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `runtime/h3_video_decoder.py`: 36-layer ViT3D decoder, one safetensors block resident at a time, 256px spatial tiles with overlap blending, and upstream temporal chunking.
 - Targets the existing `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors`; no replacement VAE and no ComfyUI imports.
 - Not yet executed against the local file. Checkpoint key/dtype compatibility, SM75 INT8 GEMM, frame count and visual output remain to be verified.
+
+
+## Stage 121 — FP32 H3 audio decoder added
+
+- Added `runtime/h3_audio_decoder.py` targeting the existing `minimax_h3_audio_vae_fp32.safetensors`.
+- Implements the decoder-only BigVGAN stack in FP32, with the official per-channel latent statistics, 800-sample hop, and stereo-by-two-batch decode boundary.
+- No audio checkpoint has been run through this standalone port yet; key compatibility, sample length and audible output remain unverified.
