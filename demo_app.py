@@ -32,6 +32,7 @@ STATE: dict[str, Any] = {
     "status": "idle", "stage": "Ready", "message": "Configure a render and press Generate.",
     "progress": 0, "total": 0, "step": 0, "steps": 0, "elapsed": 0.0,
     "output": None, "error": None, "started": None, "block_seconds": None,
+    "active_block": None,
 }
 
 
@@ -74,7 +75,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
     started = time.perf_counter()
     _set_state(status="running", stage="Starting", message="Preparing the generation pipeline.",
                progress=0, total=config["steps"] * 47, step=0, steps=config["steps"],
-               output=None, error=None, started=started, block_seconds=None)
+               output=None, error=None, started=started, block_seconds=None, active_block=None)
     output = VIDEO_DIR / config["filename"]
 
     def stage(name: str) -> None:
@@ -85,6 +86,12 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
 
     last_block_at: float | None = None
     recent_block_seconds: list[float] = []
+
+    def block_start(step: int, stored: int, logical: int) -> None:
+        complete = (step - 1) * 47 + stored + 1
+        total = config["steps"] * 47
+        _set_state(active_block=complete, active_step=step,
+                   message=f"Running transformer block {complete}/{total} · step {step}/{config['steps']}")
 
     def block_done(step: int, stored: int, logical: int) -> None:
         nonlocal last_block_at
@@ -127,11 +134,12 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
             on_stage=stage,
             on_denoise_step=step_done,
             on_transformer_block=block_done,
+            on_transformer_block_start=block_start,
             on_mux_frame=mux_done,
             should_abort=CANCEL.is_set,
         )
         _set_state(status="complete", stage="Complete", message="Video and audio are ready.",
-                   progress=config["steps"] * 47, total=config["steps"] * 47,
+                   progress=config["steps"] * 47, total=config["steps"] * 47, active_block=None,
                    output=output.name, frames=int(result.video.shape[2]),
                    resolution=[int(result.video.shape[4]), int(result.video.shape[3])],
                    duration=round(result.geometry.duration_seconds, 3),
@@ -317,7 +325,8 @@ function render(s){
  const running=s.status==='running';$('dot').className='dot '+s.status;$('status').textContent=(s.status||'idle').toUpperCase();$('stage').textContent=s.stage||'Ready';
  $('message').textContent=s.message||'';$('elapsed').textContent='ELAPSED '+fmt(s.elapsed);$('eta').textContent=s.eta==null?'ETA —':'ETA '+fmt(s.eta);
  const p=s.total?Math.round((s.progress||0)/s.total*100):0;$('fill').style.width=p+'%';$('percent').textContent=p+'%';
- $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' transformer blocks';
+ const active=s.active_block?(' · running '+s.active_block+'/'+(s.total||0)) : '';
+ $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' blocks complete'+active;
  $('generate').disabled=running;$('cancel').disabled=!running;
  if(s.status==='complete'&&s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block';$('resolution').textContent=(s.resolution||[]).join(' × ');$('duration').textContent=(s.duration||0)+' s';$('framecount').textContent=s.frames||'—'}
  if(s.status==='failed'||s.status==='cancelled'){$('openfile').style.display='none'}
