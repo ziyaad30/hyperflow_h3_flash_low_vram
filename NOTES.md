@@ -1675,3 +1675,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - These changes do not alter sampler equations, sigma schedules, transformer math, or generated-row selection. They target avoidable peak memory and allocation overhead between denoising steps.
 - Commits: `d6bc590` (sampler storage reuse), `44aa8b0` (release previous step activations).
 - Hardware timing and quality comparison are pending; no performance or output-equivalence claim is made until the existing 512×288 generation baseline is rerun.
+
+### Krea runtime implementation — rolling block ETA and loader compatibility fix (2026-12-13)
+
+- `demo_app.py` now estimates remaining transformer time from a rolling average of the most recent eight completed block intervals, rather than an overall average from the start of denoising. The ETA adapts as block execution rates change and uses the existing global `completed/total` progress count.
+- Fixed an integration issue introduced by the host auxiliary cache: `_aux_tensor()` now accepts an optional cache. Transformer blocks pass their persistent per-dispatch cache; the token refiner, which materializes its small auxiliary weights once for its own lifetime, uses the no-cache form. This prevents the token-refiner constructor from failing due to the new required argument.
+- The denoising loop now releases prior-step packed activations before the next forward and uses in-place updates only for the dead previous latent state. The public sampler default remains non-mutating.
+- Commits: `a13f219` (rolling ETA), `2cc8c33` (token-refiner compatibility), `d6bc590` and `44aa8b0` (sampler/activation lifetime).
+- Static code inspection completed; local Windows/CUDA generation remains required to validate runtime behavior and measure end-to-end impact.
