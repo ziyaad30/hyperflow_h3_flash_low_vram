@@ -1168,3 +1168,10 @@ Block 3's fused Q4_K QKV, attention output and FC1 plus dense Q6_K FC2 passed at
 ### Stage 90 — full 47-block dispatch manifest: INVALID SCRIPT, CORRECTED
 
 The first manifest run reported 30 fused and 17 incomplete layouts with all projection outputs missing. This was a diagnostic bug: projection existence checks omitted the per-block `blocks.{i}.` prefix, and factorized Q/K/V detection incorrectly searched for dense `.weight` instead of `.down.weight`/`.up.weight`. It is not evidence of missing checkpoint tensors. The script is corrected to use fully qualified keys and detect both dense and factorized pairs; rerun the same `debug/90_all_block_dispatch_manifest.py`.
+
+
+### Stage 90 — checkpoint-wide layout census: PASS; rank-axis correction applied
+
+Corrected Stage 90 run found all 47 block namespaces, no missing shared tensors, and four layout families: 29 fused/dense/dense/dense; 16 factorized/factorized/factorized/factorized; one factorized/factorized/factorized/dense; one fused/dense/dense/factorized. Quantization maps consistently: block 0 all Q6_K; blocks 1–2 and 4–44 use Q4_K attention/FC1 with Q6_K FC2 (except block 3 fused Q4_K attention/FC1); block 45 all Q6_K; block 46 Q6_K fused attention/FC1 and factorized Q6_K FC2. No shared tensors are missing.
+
+The initial corrected output reported factor ranks using `shape[0]`, which is the input axis in GGUF's reversed dimension order. Updated Stage 90 to use `shape[-1]` for the down-factor rank. Layout/quant census is already valid; rerun to verify corrected rank metadata before freezing the dispatch manifest.
