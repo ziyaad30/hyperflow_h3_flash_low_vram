@@ -1111,3 +1111,12 @@ Every block contains AdaLN, Q/K norms, norm1 and norm2. The previous empty facto
 ### Stage 85 — fused block-0 integrated forward: AWAITING TEST
 
 `debug/85_block0_fused_integrated_forward.py` tests the full block-0 path with its real Q6_K fused QKV and dense output/MLP projections. It verifies decoded dense weight orientation before execution. This is the first integrated validation of the fused layout.
+
+
+### Stage 85 — fused block-0 integrated forward: PASS
+
+The complete fused block-0 path passed on the GTX 1650 at 128 tokens. Real Q6_K fused QKV, attention output, FC1 and FC2 produced finite `[128,5376]` output. Runtime 4.4021 s; peak allocated VRAM 643.87 MiB. This validates the fused layout at block 0, but not the hybrid or all-factorized dispatch paths. Stage 86 targets hybrid block 46.
+
+### Stage 86 — hybrid block-46 integrated forward: AWAITING TEST
+
+`debug/86_block46_hybrid_integrated_forward.py` exercises block 46's real Q6_K fused QKV, attention output and FC1 together with its Q6_K factorized FC2 (rank 3072). This checks mixed projection dispatch within one actual block; it does not infer numerical parity against the upstream full model.
