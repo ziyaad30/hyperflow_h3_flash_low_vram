@@ -1547,3 +1547,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Fixed `runtime/h3_triton_gemm.py` to convert activation rows to FP32 before passing them to the Q4_K/Q6_K Triton kernels. The kernels accumulate in FP32; results are still cast back to the original activation dtype.
 - The read-only NumPy GGUF warning is informational: the mapped tensor payload is only read by the kernel and is not mutated.
 - Awaiting rerun of the same 22-frame/one-step `test.py`. No end-to-end generation pass is claimed.
+
+
+## Stage 130 — remaining SM75 BF16 JIT source identified and patched
+
+- The rerun after Stage 129 still failed during denoising with PTX `.bf16 requires sm_80+`. The GEMM input conversion alone did not resolve it.
+- Inspection identified the remaining source: `runtime/h3_triton_attention.py` passed BF16 Q/K/V pointers and allocated a BF16 output pointer to the Triton kernel. Its FP32 reductions did not prevent BF16 memory/conversion instructions from being emitted.
+- Updated the attention boundary to convert Q/K/V to contiguous FP32 before launch, allocate FP32 output, and cast the returned tensor to the original dtype in PyTorch. Thus the Triton kernel itself receives only FP32 pointers on SM75.
+- This is a targeted compatibility fix, not yet locally validated. Awaiting the same 22-frame/one-step smoke test rerun.
