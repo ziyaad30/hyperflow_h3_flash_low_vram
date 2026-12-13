@@ -90,6 +90,8 @@ def generate_h3_fl2va(
 
     report_stage("qwen_conditioning")
     if text_conditioner is None:
+        _require_file(settings.TEXT_ENCODER_GGUF, "Qwen3-VL text encoder GGUF")
+        _require_file(settings.CLIP_PROJECTION, "Qwen/H3 ClipProj")
         capture = H3QwenBlock24Capture(
             settings.TEXT_ENCODER_GGUF,
             context=settings.QWEN_CONTEXT,
@@ -103,13 +105,10 @@ def generate_h3_fl2va(
         raise TypeError("text_conditioner must be callable")
     for path, label in (
         (settings.TRANSFORMER_GGUF, "transformer GGUF"),
-        (settings.TEXT_ENCODER_GGUF, "Qwen3-VL text encoder GGUF"),
         (settings.VIDEO_VAE, "video VAE"),
         (settings.AUDIO_VAE, "audio VAE"),
     ):
         _require_file(path, label)
-    _require_file(settings.CLIP_PROJECTION, "Qwen/H3 ClipProj")
-
     h3_request_geometry(num_frames=num_frames, width=width, height=height)
     keyframes, keyframe_anchors = prepare_h3_keyframes(
         image=image, last_image=last_image, width=width, height=height
