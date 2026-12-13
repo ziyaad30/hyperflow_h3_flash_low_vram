@@ -13,7 +13,7 @@ def euler_step(
     sigma_next: float | torch.Tensor,
     *,
     timestep: float | torch.Tensor | None = None,
-    update_form: str = "velocity",
+    update_form: str = "blend",
     stochastic_sampling: bool = False,
     generator: torch.Generator | None = None,
 ) -> torch.Tensor:
@@ -26,6 +26,8 @@ def euler_step(
         raise ValueError("sample and predicted velocity must have identical shapes")
     if update_form not in ("velocity", "blend"):
         raise ValueError("update_form must be 'velocity' or 'blend'")
+    if stochastic_sampling and update_form != "blend":
+        raise ValueError("stochastic_sampling requires update_form='blend'")
     device = sample.device
     compute_dtype = torch.float32 if sample.dtype in (torch.float16, torch.bfloat16) else sample.dtype
     s = torch.as_tensor(sigma, device=device, dtype=compute_dtype)
