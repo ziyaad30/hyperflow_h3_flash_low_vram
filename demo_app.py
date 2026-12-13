@@ -129,6 +129,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
             image=first_image,
             last_image=last_image,
             attention_backend=config["attention"],
+            video_decoder_backend=config["video_decoder"],
             update_form=config["update_form"],
             stochastic_sampling=config["stochastic"],
             on_stage=stage,
@@ -197,6 +198,9 @@ def api_generate():
             raise ValueError("Choose 1 diagnostic step or an official 4, 6 or 8-step schedule.")
         if trim < 1:
             raise ValueError("Working-set trim interval must be positive.")
+        video_decoder = request.form.get("video_decoder", "hyperflow")
+        if video_decoder not in ("hyperflow", "minimax"):
+            raise ValueError("Invalid video decoder.")
         attention = request.form.get("attention", "sdpa")
         if attention != "sdpa":
             raise ValueError("Only PyTorch SDPA is supported.")
@@ -216,7 +220,7 @@ def api_generate():
         config = {
             "prompt": prompt, "frames": frames, "width": width, "height": height,
             "steps": steps, "seed": seed, "trim_interval": trim,
-            "attention": attention, "update_form": update_form,
+            "attention": attention, "video_decoder": video_decoder, "update_form": update_form,
             "stochastic": stochastic, "filename": filename,
         }
     except (ValueError, TypeError) as exc:
@@ -299,6 +303,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="field"><label for="update_form">Update mode</label><select id="update_form" name="update_form"><option value="blend" selected>Blend · default</option><option value="velocity">Velocity</option></select></div>
 </div>
 <div class="field"><label for="trim_interval">Working-set trim interval <span class="hint">Completed blocks</span></label><input id="trim_interval" name="trim_interval" type="number" min="1" max="47" value="7"></div>
+<div class="field"><label for="video_decoder">Video decoder</label><select id="video_decoder" name="video_decoder"><option value="hyperflow" selected>HyperFlow · current</option><option value="minimax">MiniMax-H3 · native 3-axis RoPE</option></select><div class="hint">Both use the same video VAE checkpoint.</div></div>
 <label class="checkrow"><input type="checkbox" name="stochastic"> Enable stochastic sampling <span class="hint">Blend mode only</span></label>
 <div style="height:22px"></div><div class="sectionlabel">Optional image conditioning</div>
 <div class="grid2">
