@@ -965,3 +965,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - The loop streams each GGUF transformer block and runs the two-layer text refiner; generated video/audio rows are reshaped to VAE latent layouts after sampling.
 - Uses MiniMax-H3's default blend Euler arithmetic. Optional stochastic re-noising is supported.
 - Remaining: standalone Qwen text conditioning, video/audio VAE loading and decoding, and verification of the local GGUF top-level suffixes/dtypes. Not yet a complete output-generation pass.
+
+
+## Stage 119 — Qwen3-VL-4B text conditioning connected
+
+- Added `runtime/h3_text_conditioning.py` to apply the validated block-24 2560D → H3 5120D ClipProj calibration, including learned sink-token replacement.
+- Reuses the existing custom llama-cpp capture through a callback; no unverified low-level binding access was invented.
+- The result can now be passed directly as `text_condition` to the FL2VA denoising loop.
