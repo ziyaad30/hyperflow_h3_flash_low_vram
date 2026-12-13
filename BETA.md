@@ -916,3 +916,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/layout.py`: video patchification and upstream-compatible packed row ordering/position coordinates for text, optional keyframe video conditions, channel-major audio and generated video.
 - Rotary positions use float64 construction and preserve the reference temporal/spatial coordinate formulas before later casting for RoPE.
 - FL2VA structural layout is now represented in standalone code. Remaining work is model tensor binding, actual text/VAE conditioning, logical transformer stack mapping, and runnable loop integration.
+
+
+## Stage 112 — logical block mapping guard added
+
+- Added `engine/block_mapping.py` to remap compact GGUF block namespaces to logical transformer positions from an explicit dropped-block list.
+- Requires the exact 3 omitted positions for the 47-stored/50-logical layout; it intentionally refuses to guess them.
+- Runtime stack assembly can now use the correct mapping once the checkpoint's dropped-block metadata is extracted.
