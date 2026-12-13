@@ -1367,3 +1367,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - The caller supplies explicit modality row indices and per-row (t,h,w) RoPE positions. The assembler emits packed hidden rows, modality tags (video=0, text=1, audio=2), positions, and retains each modality's packed indices.
 - It rejects overlapping, out-of-range, incomplete or padded layouts rather than silently guessing an ordering. It also provides output-row extraction in original modality order.
 - This is the packed layout layer; checkpoint projections, token-refiner weights, logical block mapping, Euler integration and VAE decode are still being integrated. No generation pass claimed.
+
+
+## Stage 108 — modality input and output projection math
+
+- Added `engine/transformer_io.py` for the three model input projections: patchified video (96 → 5376), audio (32 → 5376), and Qwen text context (5120 → 5376), with the text-refiner supplied as an explicit callback.
+- Added the shared timestep-conditioned final RMSNorm and both packed-sequence output heads (5376 → 96 video, 5376 → 32 audio).
+- Weight tensors are explicit inputs; this module does not assume GGUF tensor names or silently decode weights. The final heads run across packed rows, with modality selection handled by Stage 107.
+- Still outstanding: standalone token-refiner block execution, exact GGUF tensor-name mapping for top-level modules, retained-block logical mapping, Euler updates, and VAE integration. No generation pass claimed.
