@@ -31,3 +31,7 @@ KEYFRAME_POSTERIOR_MODE = "mean"
 KEYFRAME_NOISE_AUG = 0.999
 KEYFRAME_ENCODE_SEED = 42
 QWEN_GPU_LAYERS = -1
+
+# Windows resident working-set trim cadence during streamed DiT execution.
+# This does not clear CUDA allocator caches or release the GGUF reader.
+WORKING_SET_TRIM_BLOCK_INTERVAL = 7
