@@ -888,3 +888,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/packed_sequence.py` for explicit video/text/audio row scatter into one packed sequence, modality tags, RoPE position assembly, and modality output extraction.
 - Layout must be a complete, non-overlapping partition of the packed sequence; no implicit padding or guessed order is allowed.
 - Next integration work is to bind actual checkpoint input/context/refiner/output weights and connect packed rows to the streamed transformer stack and sampler. Still not an end-to-end generation pass.
+
+
+## Stage 108 — modality projections added
+
+- Added `engine/transformer_io.py` with video/audio/text input projections, optional text-refiner callback, timestep-conditioned final RMSNorm, and both modality output heads.
+- Tensor dimensions follow the H3 architecture: video patch 96, audio 32, text context 5120, transformer hidden 5376, video output 96, audio output 32.
+- Input/output weight binding remains explicit pending exact top-level GGUF tensor inventory. This is not yet a generation-ready transformer.
