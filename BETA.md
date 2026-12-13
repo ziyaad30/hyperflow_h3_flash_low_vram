@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 92 — synthetic MiniMax-H3 HyperFlow FL2VA transformer block contract (awaiting local validation)**
+**Stage 93 — synthetic MiniMax-H3 HyperFlow FL2VA transformer stack contract (awaiting local validation)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -759,3 +759,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/transformer_block.py`, the first reusable standalone MiniMax-H3 HyperFlow transformer-block implementation. Projection, attention and RoPE backends are injected to keep quantized execution independent and testable.
 - Added `debug/92_h3_transformer_block_contract.py`; synthetic contract test awaits local execution. This does not yet validate real checkpoint execution.
 - Full target remains **MiniMax-H3 HyperFlow FL2VA**: complete multimodal transformer, conditioning, HyperFlow sampler, video/audio decoders, low-VRAM runtime, LoRA and end-to-end FL2VA generation.
+
+
+## Stage 92 PASS / Stage 93 pushed
+
+- Stage 92 synthetic integrated block contract passed on CUDA: 8 tokens, 56 × 128 attention geometry, [8,5376] finite output.
+- Implemented logical-index-preserving `MiniMaxH3HyperFlowTransformer` stack with explicit dropped-block identity handling.
+- Updated RoPE callback to accept explicit cosine/sine inputs.
+- Stage 93 tests a three-position stack with two retained block positions and one identity position. Awaiting user execution.
+- These are synthetic component checks. Actual GGUF tensor loading, full 47-block execution, multimodal input/output heads, conditioning, sampler, VAEs and end-to-end FL2VA generation remain ahead.
