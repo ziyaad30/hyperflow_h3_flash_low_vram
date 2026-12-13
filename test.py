@@ -10,6 +10,7 @@ import json
 import time
 from ctypes import wintypes
 from pathlib import Path
+from uuid import uuid4
 
 from engine.pipeline import generate_h3_fl2va_to_file
 from management import settings
@@ -30,7 +31,7 @@ TRIM_BLOCK_INTERVAL = 7
 # Keep test renders with this test project, not the model installation.
 # Change this path to choose another destination.
 OUTPUT_DIR = Path(__file__).resolve().parent / "videos"
-OUTPUT = OUTPUT_DIR / f"smoke_22frames_{STEPS}steps_256x256.mp4"
+OUTPUT = OUTPUT_DIR / f"smoke_{uuid4().hex[:8]}_{FRAMES}frames_{STEPS}steps_{WIDTH}x{HEIGHT}.mp4"
 
 
 def report(event: str, **values) -> None:
