@@ -972,3 +972,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `runtime/h3_text_conditioning.py` to apply the validated block-24 2560D → H3 5120D ClipProj calibration, including learned sink-token replacement.
 - Reuses the existing custom llama-cpp capture through a callback; no unverified low-level binding access was invented.
 - The result can now be passed directly as `text_condition` to the FL2VA denoising loop.
+
+
+## Stage 120 — standalone LightVAE-Lite video decoder added
+
+- Added a pure-PyTorch INT8 ConvRot linear and extended Triton online attention to 64D VAE heads.
+- Added `runtime/h3_video_decoder.py`: 36-layer ViT3D decoder, one safetensors block resident at a time, 256px spatial tiles with overlap blending, and upstream temporal chunking.
+- Targets the existing `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors`; no replacement VAE and no ComfyUI imports.
+- Not yet executed against the local file. Checkpoint key/dtype compatibility, SM75 INT8 GEMM, frame count and visual output remain to be verified.
