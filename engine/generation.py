@@ -108,8 +108,13 @@ def denoise_h3_fl2va(
     audio_sigmas = shift_sigmas(raw_grid, AUDIO_SHIFT)
     video_times = 1.0 - video_sigmas
     audio_times = 1.0 - audio_sigmas
+    from management import settings
+
     runner = H3StreamingBlockRunner(
-        gguf_tensors, device=device, attention_backend=attention_backend
+        gguf_tensors,
+        device=device,
+        attention_backend=attention_backend,
+        trim_block_interval=settings.WORKING_SET_TRIM_BLOCK_INTERVAL,
     )
     text_refiner = H3TokenRefinerRuntime(
         gguf_tensors, device=device, attention_backend=attention_backend
