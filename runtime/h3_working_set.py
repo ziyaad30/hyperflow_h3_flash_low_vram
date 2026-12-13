@@ -64,6 +64,7 @@ def prefer_low_process_memory_priority() -> Iterator[bool]:
     ]
     set_info.restype = wintypes.BOOL
 
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     process = kernel32.GetCurrentProcess()
     previous = _PROCESS_MEMORY_PRIORITY_INFORMATION()
     size = ctypes.sizeof(previous)
