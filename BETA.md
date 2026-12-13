@@ -1136,3 +1136,13 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Confirmed baseline: good-quality 512×288 video, 4 steps, 188/188 transformer blocks, denoising 2,257.5 seconds.
 
 - Added focused parity test `debug/105_tiled_triton_gemm_parity.py` for representative Q4_K and Q6_K projection paths; it compares the tiled Triton result with GGUF reference dequantization and emits compact JSON. Run this once before the full-generation comparison. Commit: `cfdefc26f65f2364ee49e05c79cb72e4da4c331e`.
+
+
+## Krea-style runtime — metadata lifetime implementation (2026-12-13)
+
+- Removed the entire `debug/` directory from the feature branch. Future focused validation, only when needed, belongs in `test/`. No repeated tiling micro-tests.
+- Confirmed the GGUF reader/tensor map already remain alive across all denoising steps.
+- Implemented lazy per-stored-block `H3BlockDispatch` caching in `H3StreamingBlockRunner`. Metadata and mmap-backed TensorRefs now persist across denoising steps instead of being reconstructed for every block execution.
+- `H3BlockRuntime` receives the cached dispatch, but active-block auxiliary weights are still materialized for the current execution only; projection payloads remain mmap-backed and are not globally copied to CUDA.
+- Commits: `7be4626`, `115c3f4`.
+- Status: code pushed; local hardware validation not yet performed. No performance gain claimed.
