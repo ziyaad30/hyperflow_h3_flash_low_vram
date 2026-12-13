@@ -236,9 +236,6 @@ def main() -> int:
             elapsed_s=round(time.perf_counter() - started, 1),
         )
 
-    def on_encoder_progress(tile: int, stage: int, layer: int) -> None:
-        report("keyframe_encoder", tile=tile, stage=stage, layer=layer)
-
     def on_mux_frame(frame: int, total: int) -> None:
         if frame == total or frame % 5 == 0:
             report("mux", frame=frame, total=total)
@@ -260,7 +257,6 @@ def main() -> int:
             on_denoise_step=on_step,
             on_transformer_block=on_transformer_block,
             on_transformer_block_start=on_transformer_block_start,
-            on_video_encoder_progress=on_encoder_progress,
             on_mux_frame=on_mux_frame,
         )
         report(
