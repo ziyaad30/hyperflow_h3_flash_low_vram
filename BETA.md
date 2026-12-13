@@ -1017,3 +1017,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added cancellation checks inside the streamed DiT and both VAE decoders, plus progress callbacks for denoising/video layers/audio resblocks.
 - MP4 output streams one converted frame at a time to avoid a second full-video RGB allocation.
 - Final frame/sample counts are checked against the derived request geometry.
+
+
+## Stage 126 — first/last keyframe conditioning wired
+
+- Added the separate metadata-bearing `lightvae-lite-h3-encoder.safetensors` runtime. It reconstructs retained/pruned residuals from checkpoint metadata and streams FP16 modules to CUDA, one at a time (128 px tiles, 64 px overlap).
+- Added first/last image resize/crop, 24-channel keyframe encoding, condition-noise augmentation (0.999), and packed first/last anchor rows. The default encoder mode is posterior mean; sampling can be selected in settings.
+- Added native Qwen3-VL block-24 capture via the custom llama-cpp `llama_get_layer_output` binding and automatic ClipProj projection when the caller does not supply a custom text conditioner.
+- Keyframe and Qwen conditioning paths are now wired into the generation pipeline. Still **unverified** against the user's local encoder checkpoint and full FL2VA execution; no end-to-end pass is claimed.
