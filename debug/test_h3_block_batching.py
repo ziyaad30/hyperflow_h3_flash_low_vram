@@ -142,8 +142,8 @@ def run(args) -> None:
     torch.cuda.init()
     emit("start", device=torch.cuda.get_device_name(0),
          capability=torch.cuda.get_device_capability(0),
-         tokens=args.tokens, batch_sizes=args.batch_sizes,
-         max_blocks=args.max_blocks, memory=cuda_memory())
+         tokens=args.tokens, blocks=47,
+         memory=cuda_memory())
 
     reader = GGUFReader(str(settings.TRANSFORMER_GGUF), mode="r")
     tensors = {str(t.name): t for t in reader.tensors}
@@ -221,14 +221,8 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Full 47-block residency test; no prompt, sampler, VAE or generation."
     )
-    parser.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 2, 3, 4])
-    parser.add_argument("--max-blocks", type=int, default=47)
     parser.add_argument("--tokens", type=int, default=2)
     args = parser.parse_args()
-    if any(n <= 0 for n in args.batch_sizes):
-        parser.error("batch sizes must be positive")
-    if args.max_blocks <= 0 or args.max_blocks > 47:
-        parser.error("--max-blocks must be in 1..47")
     return args
 
 
