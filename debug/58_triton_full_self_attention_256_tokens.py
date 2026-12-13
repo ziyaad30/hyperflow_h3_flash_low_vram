@@ -25,7 +25,7 @@ def attention(Q, K, V, O, T: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BK:
     mask = (ks[:, None] < T) & (ds[None, :] < D)
     k = tl.load(kp, mask, 0).to(tl.float32)
     v = tl.load(vp, mask, 0).to(tl.float32)
-    scores = tl.sum(k * q[None, :], axis=1) * (1.0 / tl.sqrt(D))
+    scores = tl.sum(k * q[None, :], axis=1) * (1.0 / tl.sqrt(tl.full((), D, tl.float32)))
     scores = tl.where(ks < T, scores, -float('inf'))
     probs = tl.exp(scores - tl.max(scores, axis=0))
     probs = probs / tl.sum(probs, axis=0)
