@@ -21,6 +21,7 @@ from runtime.h3_model_loader import load_h3_top_level_weights
 from runtime.h3_text_conditioning import H3ClipProjection, H3TextConditioner, H3TextConditioning
 from runtime.h3_qwen_capture import H3QwenBlock24Capture
 from runtime.h3_video_decoder import H3LightVAELiteVideoDecoder
+from runtime.h3_video_decoder_minimax import H3MiniMaxStyleVideoDecoder
 from runtime.h3_video_encoder import H3LightVAELiteVideoEncoder
 from runtime.h3_media_writer import write_h3_mp4
 from runtime.h3_working_set import prefer_low_process_memory_priority
@@ -74,6 +75,7 @@ def generate_h3_fl2va(
     on_video_layer: Callable[[int], None] | None = None,
     on_audio_progress: Callable[[int, int, int], None] | None = None,
     should_abort: Callable[[], bool] | None = None,
+    video_decoder_backend: str = "hyperflow",
 ) -> H3GenerationResult:
     """Generate H3 FL2VA from text, optional first/last keyframes, and audio.
 
@@ -239,8 +241,15 @@ def generate_h3_fl2va(
     audio_latents = denoised.audio_latents
     del denoised
 
-    report_stage("video_decoding")
-    video_decoder = H3LightVAELiteVideoDecoder(
+    decoder_types = {
+        "hyperflow": H3LightVAELiteVideoDecoder,
+        "minimax": H3MiniMaxStyleVideoDecoder,
+    }
+    if video_decoder_backend not in decoder_types:
+        raise ValueError("video_decoder_backend must be 'hyperflow' or 'minimax'")
+    decoder_type = decoder_types[video_decoder_backend]
+    report_stage(f"video_decoding_{video_decoder_backend}")
+    video_decoder = decoder_type(
         settings.VIDEO_VAE,
         device=device,
         tile_size=settings.VIDEO_TILE_SIZE,
