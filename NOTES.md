@@ -1223,3 +1223,12 @@ All runtime code remains standalone; no ComfyUI, Diffusers or HyperFlow imports.
 
 ### Remaining product scope (not optional)
 Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block transformer and retained/dropped block mapping; video/audio/text input projections and token refiner; packed multimodal sequence/index construction; two-time HyperFlow conditioning and schedule; video/audio output heads; Qwen3-VL conditioning; video/audio VAEs; low-VRAM streaming/offload and Triton quantized execution; first-class LoRA; generation/muxing and measured resolution/duration validation. Stage-level block tests are component checks only. The first end-to-end milestone is text-to-audio-video generation.
+
+
+## Stage 92 result and Stage 93 transformer stack
+
+- User ran Stage 92 on CUDA: `status=ok`, 8 tokens, 56 heads × 128, output [8,5376], finite. This validates the synthetic integrated single-block contract only; it does not yet prove real GGUF weight loading or full model execution.
+- Extended `engine/transformer_block.py` with `MiniMaxH3HyperFlowTransformer`: iterates logical block indices, preserves original indices, and treats explicitly declared dropped blocks as identity. It requires an exact retained-block map and rejects invalid/missing indices.
+- RoPE callback now receives explicit `cos` and `sin` tensors from `BlockInputs`; the earlier callback omitted these arguments and was insufficient for actual 3-axis RoPE integration.
+- Added `debug/93_transformer_stack_contract.py`: synthetic 3-logical-block stack, two retained positions and one identity/dropped position, exercising the same block implementation and checking finite output. Awaiting local execution.
+- Next major integration after stack contract: real GGUF tensor materialization and projection backend binding. Do not present synthetic stack success as full MiniMax-H3 HyperFlow FL2VA execution.
