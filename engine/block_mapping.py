@@ -19,10 +19,11 @@ def resolve_stored_to_logical(
     are not inferred from their names: the exact dropped-block list is required.
     """
     stored = sorted(int(i) for i in stored_indices)
-    dropped = sorted(set(int(i) for i in dropped_blocks))
+    dropped_values = [int(i) for i in dropped_blocks]
+    dropped = sorted(set(dropped_values))
     if logical_block_count <= 0:
         raise ValueError("logical_block_count must be positive")
-    if len(dropped) != len(set(int(i) for i in dropped_blocks)):
+    if len(dropped) != len(dropped_values):
         raise ValueError("dropped_blocks contains duplicates")
     if any(i < 0 or i >= logical_block_count for i in dropped):
         raise ValueError("dropped block index outside logical stack")
