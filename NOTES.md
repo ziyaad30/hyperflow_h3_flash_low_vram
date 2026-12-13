@@ -1452,3 +1452,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Generated video rows are unpatchified to `[1,24,T,H,W]`; channel-major audio rows are reshaped to `[2,32,L]`, ready for the corresponding VAE decoders.
 - The default Euler arithmetic is now the upstream MiniMax-H3 `blend` form. The optional stochastic re-noising path is supported with the same generator; it requires blend mode.
 - This is a wired transformer denoising pipeline, but not yet runnable end-to-end: text encoder and VAE loading/decoding plus local GGUF binding must still be connected and verified.
+
+
+## Stage 119 — Qwen3-VL-4B H3 text conditioning adapter
+
+- Added `runtime/h3_text_conditioning.py` for the previously validated Qwen3-VL-4B block-24 path and `mmh3-4b-ClipProj-v3.1.safetensors`.
+- ClipProj validates and loads `W [2560,5120]`, input/output calibration vectors and `sink_out [5120]`; it applies input normalization, the learned projection, output denormalization, then replaces token 0 with the learned sink vector.
+- The adapter accepts the existing custom llama-cpp block-24 capture as a callback. It deliberately does not guess the custom Python binding's underlying context-pointer access.
+- Known local model locations remain under `models/text_encoders/Qwen3VL-4B-Instruct-Q4_K_M.gguf` and `models/clip_projections/mmh3-4b-ClipProj-v3.1.safetensors`. The returned `[tokens,5120]` conditioning is ready for `denoise_h3_fl2va`.
