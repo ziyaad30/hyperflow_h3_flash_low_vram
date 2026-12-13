@@ -879,3 +879,9 @@ These rules are instructions to the assistant working on this repository. They a
 ### Stage 58 — Triton compile correction
 
 - First local attempt exposed a Triton type error: `tl.sqrt(D)` received the compile-time integer head dimension. Updated the kernel to construct a float32 scalar before `tl.sqrt`; attention dimensions and reference math are unchanged. Re-run required; numerical parity is not yet confirmed.
+
+
+### Stage 58 — full non-causal self-attention parity: PASS
+
+- GTX 1650 / SM75, 256 tokens, 56 heads x 128 dimensions. Triton output matched PyTorch SDPA: max absolute error `1.13249e-6`, RMSE `5.20605e-8`; median kernel time `16.802 ms`.
+- Confirms the initial direct full-attention implementation's numerical correctness at a bounded sequence length. Its full score/probability intermediates are not a long-sequence memory strategy; next validate an online-softmax tiled implementation.
