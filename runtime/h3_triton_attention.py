@@ -56,12 +56,15 @@ def triton_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
         raise ValueError("Triton attention requires CUDA tensors")
     if q.device != k.device or q.device != v.device:
         raise ValueError("q, k and v must be on the same CUDA device")
-    q, k, v = (x.contiguous() for x in (q, k, v))
-    out = torch.empty_like(q)
+    output_dtype = q.dtype
+    # SM75 has no native BF16 PTX. Keep every Triton pointer FP32 so the
+    # compiler cannot emit SM80-only BF16 loads, stores, or conversions.
+    q, k, v = (x.to(torch.float32).contiguous() for x in (q, k, v))
+    out = torch.empty(q.shape, device=q.device, dtype=torch.float32)
     grid = (triton.cdiv(tokens, block_q), heads)
     _query_tiled_attention[grid](
         q, k, v, out, tokens, heads, head_dim,
         block_q, block_k, triton.next_power_of_2(head_dim),
         num_warps=4, num_stages=1,
     )
-    return out
+    return out.to(output_dtype)
