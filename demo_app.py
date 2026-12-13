@@ -94,6 +94,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
             width=config["width"],
             height=config["height"],
             num_inference_steps=config["steps"],
+            sigma_sequence=(1.0, 0.0) if config["steps"] == 1 else None,
             seed=config["seed"],
             image=first_image,
             last_image=last_image,
@@ -151,18 +152,18 @@ def api_generate():
         prompt = request.form.get("prompt", "").strip()
         if not prompt:
             raise ValueError("Enter a prompt before generating.")
-        frames = int(request.form.get("frames", "22"))
-        width = int(request.form.get("width", "256"))
-        height = int(request.form.get("height", "256"))
-        steps = int(request.form.get("steps", "4"))
+        frames = int(request.form.get("frames", "39"))
+        width = int(request.form.get("width", "512"))
+        height = int(request.form.get("height", "288"))
+        steps = int(request.form.get("steps", "1"))
         seed = int(request.form.get("seed", "1234"))
         trim = int(request.form.get("trim_interval", "7"))
         if frames < 1 or frames > 485:
             raise ValueError("Frame count must be between 1 and 485.")
         if width < 32 or height < 32 or width > 1280 or height > 1280 or width % 32 or height % 32:
             raise ValueError("Width and height must be multiples of 32, from 32 to 1280.")
-        if steps not in (4, 6, 8):
-            raise ValueError("Choose one of the official 4, 6 or 8-step schedules.")
+        if steps not in (1, 4, 6, 8):
+            raise ValueError("Choose 1 diagnostic step or an official 4, 6 or 8-step schedule.")
         if trim < 1:
             raise ValueError("Working-set trim interval must be positive.")
         attention = request.form.get("attention", "triton")
@@ -251,17 +252,17 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <section class="panel"><div class="panelhead"><div><div class="eyebrow">01 / Compose</div><h2>Generation settings</h2></div><span class="pill">VIDEO + AUDIO</span></div>
 <div class="panelbody"><form id="form" enctype="multipart/form-data">
 <div class="sectionlabel">Prompt</div>
-<div class="field"><label for="prompt">Describe your scene <span class="hint">Required</span></label><textarea id="prompt" name="prompt" required placeholder="A small red kite flying slowly across a clear blue sky...">A small red kite flying slowly across a clear blue sky.</textarea></div>
+<div class="field"><label for="prompt">Describe your scene <span class="hint">Required</span></label><textarea id="prompt" name="prompt" required placeholder="Describe the scene...">A woman with blonde hair looks at the camera.</textarea></div>
 <div class="sectionlabel">Output geometry</div>
 <div class="grid3">
-<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="1" max="485" value="22"></div>
-<div class="field"><label for="width">Width</label><input id="width" name="width" type="number" min="32" max="1280" step="32" value="256"></div>
-<div class="field"><label for="height">Height</label><input id="height" name="height" type="number" min="32" max="1280" step="32" value="256"></div>
+<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="1" max="485" value="39"></div>
+<div class="field"><label for="width">Width</label><input id="width" name="width" type="number" min="32" max="1280" step="32" value="512"></div>
+<div class="field"><label for="height">Height</label><input id="height" name="height" type="number" min="32" max="1280" step="32" value="288"></div>
 </div>
 <div class="hint" style="margin:-8px 0 17px">Dimensions must be multiples of 32 · Output runs at a fixed 24 FPS.</div>
 <div class="sectionlabel">Sampling</div>
 <div class="grid2">
-<div class="field"><label for="steps">Inference steps</label><select id="steps" name="steps"><option value="4" selected>4 · Quick preview</option><option value="6">6 · Balanced</option><option value="8">8 · More refinement</option></select></div>
+<div class="field"><label for="steps">Inference steps</label><select id="steps" name="steps"><option value="1" selected>1 · Diagnostic</option><option value="4">4 · Quick preview</option><option value="6">6 · Balanced</option><option value="8">8 · More refinement</option></select></div>
 <div class="field"><label for="seed">Seed</label><input id="seed" name="seed" type="number" value="1234"></div>
 <div class="field"><label for="attention">Attention backend</label><select id="attention" name="attention"><option value="triton" selected>Triton</option><option value="sdpa">PyTorch SDPA</option></select></div>
 <div class="field"><label for="update_form">Update mode</label><select id="update_form" name="update_form"><option value="blend" selected>Blend · default</option><option value="velocity">Velocity</option></select></div>
@@ -280,7 +281,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="preview" id="preview"><div class="placeholder" id="placeholder"><div class="glyph">◫</div><p>Your generated video appears here.</p><p>Video and audio are rendered together.</p></div><video id="player" controls playsinline hidden></video></div>
 <div class="activity">
 <div class="statusline"><div class="status"><span class="dot" id="dot"></span><span id="status">READY</span></div><span class="stage" id="stage">Waiting for a render</span></div>
-<div class="progressbar"><div class="progressfill" id="fill"></div></div><div class="progressmeta"><span id="progress">0 / 188 transformer blocks</span><span id="percent">0%</span></div>
+<div class="progressbar"><div class="progressfill" id="fill"></div></div><div class="progressmeta"><span id="progress">0 / 47 transformer blocks</span><span id="percent">0%</span></div>
 <div class="message" id="message">Configure your prompt and settings, then start a generation.</div>
 <div class="resultmeta"><div class="metric"><span>Resolution</span><b id="resolution">—</b></div><div class="metric"><span>Duration</span><b id="duration">—</b></div><div class="metric"><span>Frames</span><b id="framecount">—</b></div></div>
 <div class="actions" style="margin-top:13px"><a class="btn secondary" id="openfile" href="#" target="_blank" style="text-decoration:none;display:none">Open MP4 ↗</a></div>
@@ -288,7 +289,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 </div><div class="foot">HYPERFLOW H3 · LOCAL INFERENCE · YOUR CHECKPOINTS STAY ON THIS MACHINE</div></main>
 <script>
 const $=id=>document.getElementById(id);let poll=null;
-function fmt(s){s=Math.max(0,Math.floor(s||0));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function fmt(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),v=s%60;return [h,m,v].map(x=>String(x).padStart(2,'0')).join(':')}
 function render(s){
  const running=s.status==='running';$('dot').className='dot '+s.status;$('status').textContent=(s.status||'idle').toUpperCase();$('stage').textContent=s.stage||'Ready';
  $('message').textContent=s.message||'';$('elapsed').textContent=fmt(s.elapsed);
@@ -296,7 +297,7 @@ function render(s){
  $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' transformer blocks';
  $('generate').disabled=running;$('cancel').disabled=!running;
  if(s.status==='complete'&&s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block';$('resolution').textContent=(s.resolution||[]).join(' × ');$('duration').textContent=(s.duration||0)+' s';$('framecount').textContent=s.frames||'—'}
- if(s.status==='failed'){$('openfile').style.display='none'}
+ if(s.status==='failed'||s.status==='cancelled'){$('openfile').style.display='none'}
  if(s.status==='running')$('openfile').style.display='none';
 }
 async function refresh(){try{const r=await fetch('/api/status');render(await r.json())}catch(e){}}
