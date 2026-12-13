@@ -12,7 +12,7 @@ VIDEO_ENCODER_VAE = MODEL_ROOT / "vae" / "lightvae-lite-h3-encoder.safetensors"
 AUDIO_VAE = MODEL_ROOT / "vae" / "minimax_h3_audio_vae_fp32.safetensors"
 
 DEVICE = "cuda"
-ATTENTION_BACKEND = "triton"
+ATTENTION_BACKEND = "sdpa"
 DEFAULT_WIDTH = 512
 DEFAULT_HEIGHT = 288
 DEFAULT_FPS = 24
@@ -34,5 +34,5 @@ QWEN_GPU_LAYERS = -1
 
 # EmptyWorkingSet also evicts resident mmap-backed GGUF weight pages. That
 # causes disk page faults during later blocks, so automatic trimming is disabled.
-WORKING_SET_TRIM_ENABLED = False
+WORKING_SET_TRIM_ENABLED = True
 WORKING_SET_TRIM_BLOCK_INTERVAL = 7
