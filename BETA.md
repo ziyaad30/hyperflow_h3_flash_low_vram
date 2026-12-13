@@ -902,3 +902,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/token_refiner.py`: two text-only transformer layers with Q/K RMSNorm, non-causal self-attention, SwiGLU, residual connections, and final RMSNorm.
 - No RoPE or AdaLN is applied in the refiner, matching the H3 architecture. Quantized projections and attention are injected from standalone runtime callbacks.
 - Tensor mapping and full pipeline integration remain outstanding.
+
+
+## Stage 110 — modality Euler updates implemented
+
+- Added `engine/sampler.py`: separate video/audio Euler updates with velocity and blend arithmetic, optional stochastic re-noising, and preservation of conditioning/reference rows.
+- Video and audio schedules are passed independently; no shared-sigma assumption is made.
+- Still outstanding: exact GGUF binding for model I/O/refiner weights, retained block-index mapping, VAE components, and orchestration into a runnable FL2VA pipeline.
