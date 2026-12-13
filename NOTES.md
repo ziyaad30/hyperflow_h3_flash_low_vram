@@ -1537,3 +1537,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 
 - Added `generate_h3_fl2va_to_file`: runs the standalone FL2VA pipeline, then streams video frames and audio into the final MP4 without requiring callers to manually connect the writer.
 - Exposes per-frame mux progress and passes the same abort callback through generation and muxing. Lower-level tensor-returning `generate_h3_fl2va` remains available.
+
+
+## Stage 129 — first end-to-end smoke test: SM75 BF16 JIT blocker
+
+- User ran `test.py` at 512×288, 22 frames, one smoke-test step. Qwen conditioning and transformer loading completed; execution entered denoising and failed during Triton GEMM JIT compilation.
+- PTX assembler rejected `.bf16` and `cvt.f32.bf16` because these instructions require SM80+, while the target GTX 1650 is SM75.
+- This is a kernel input-dtype compatibility issue, not evidence of incorrect checkpoint weights or failed Qwen conditioning.
+- Fixed `runtime/h3_triton_gemm.py` to convert activation rows to FP32 before passing them to the Q4_K/Q6_K Triton kernels. The kernels accumulate in FP32; results are still cast back to the original activation dtype.
+- The read-only NumPy GGUF warning is informational: the mapped tensor payload is only read by the kernel and is not mutated.
+- Awaiting rerun of the same 22-frame/one-step `test.py`. No end-to-end generation pass is claimed.
