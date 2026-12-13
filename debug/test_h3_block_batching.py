@@ -158,66 +158,50 @@ def run(args) -> None:
     indices[args.tokens // 2:] = 1
     block_inputs = BlockInputs(hidden_seed, temb, indices, cos, sin)
 
-    block_count = min(args.max_blocks, 47)
-    for batch_size in args.batch_sizes:
-        emit("batch_begin", batch_size=batch_size, memory=cuda_memory())
-        hidden = hidden_seed.clone()
-        completed = 0
-        batch_number = 0
-        failed = None
+    block_count = 47
+    batch_size = block_count
+    hidden = hidden_seed.clone()
+    completed = 0
+    failed = None
+    loaded = []
+    block = resident = None
+    batch_started = time.perf_counter()
+    try:
+        # Load the ENTIRE 47-block transformer onto CUDA before executing any block.
+        for index in range(block_count):
+            block, resident, _layout = load_block(tensors, index, device)
+            loaded.append((index, block, resident))
+            torch.cuda.synchronize()
 
-        for start in range(0, block_count, batch_size):
-            stop = min(start + batch_size, block_count)
-            batch_number += 1
-            loaded = []
-            block = resident = None
-            batch_started = time.perf_counter()
-            try:
-                for index in range(start, stop):
-                    load_started = time.perf_counter()
-                    block, resident, layout = load_block(tensors, index, device)
-                    loaded.append((index, block, resident))
-                    torch.cuda.synchronize()
-                    emit("block_loaded", batch_size=batch_size, block=index,
-                         load_seconds=round(time.perf_counter() - load_started, 3),
-                         memory=cuda_memory(), layout=layout)
+        load_seconds = time.perf_counter() - batch_started
+        for index, block, resident in loaded:
+            current = BlockInputs(hidden, temb, indices, cos, sin)
+            output = block(current)
+            torch.cuda.synchronize()
+            if output.shape != hidden.shape or not torch.isfinite(output).all():
+                raise RuntimeError(f"block {index} produced invalid synthetic output")
+            hidden = output
+            completed += 1
+            del current, output
 
-                load_seconds = time.perf_counter() - batch_started
-                for index, block, resident in loaded:
-                    step_started = time.perf_counter()
-                    current = BlockInputs(hidden, temb, indices, cos, sin)
-                    output = block(current)
-                    torch.cuda.synchronize()
-                    if output.shape != hidden.shape or not torch.isfinite(output).all():
-                        raise RuntimeError(f"block {index} produced invalid synthetic output")
-                    hidden = output
-                    completed += 1
-                    emit("block_executed", batch_size=batch_size, block=index,
-                         execute_seconds=round(time.perf_counter() - step_started, 3),
-                         memory=cuda_memory())
-                    del current, output
+        status = "PASS" if completed == block_count else "INCOMPLETE"
+    except torch.cuda.OutOfMemoryError:
+        failed = "CUDA OOM while loading/executing all 47 blocks together"
+        status = "OOM"
+    except Exception as exc:
+        failed = f"{type(exc).__name__}: {str(exc).splitlines()[0][:140]}"
+        status = "ERROR"
+    finally:
+        torch.cuda.synchronize()
+        final_memory = cuda_memory()
+        del loaded, block, resident
+        gc.collect()
+        torch.cuda.empty_cache()
+        torch.cuda.synchronize()
 
-                emit("batch_executed", batch_size=batch_size, batch=batch_number,
-                     blocks=f"{start}-{stop - 1}", load_seconds=round(load_seconds, 3),
-                     memory=cuda_memory())
-            except torch.cuda.OutOfMemoryError as exc:
-                failed = f"CUDA OOM at batch {start}-{stop - 1}"
-                emit("batch_oom", batch_size=batch_size, blocks=f"{start}-{stop - 1}",
-                     memory=cuda_memory())
-                break
-            finally:
-                del loaded, block, resident
-                gc.collect()
-                torch.cuda.empty_cache()
-                torch.cuda.synchronize()
-                emit("batch_released", batch_size=batch_size,
-                     blocks=f"{start}-{stop - 1}", memory=cuda_memory())
-
-        emit("batch_result", batch_size=batch_size, completed=completed,
-             expected=block_count, status="OOM" if failed else
-             ("PASS" if completed == block_count else "INCOMPLETE"),
-             error=failed, final_memory=cuda_memory())
-
+    emit("batch_result", batch_size=batch_size, completed=completed,
+         expected=block_count, status=status, error=failed,
+         final_memory=final_memory, memory=final_memory)
     del block_inputs, hidden_seed, temb, indices, cos, sin, tensors, reader
     gc.collect()
     torch.cuda.empty_cache()
@@ -235,7 +219,7 @@ def run(args) -> None:
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Synthetic H3 block-batching test; no prompt, sampler, VAE or generation."
+        description="Full 47-block residency test; no prompt, sampler, VAE or generation."
     )
     parser.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 2, 3, 4])
     parser.add_argument("--max-blocks", type=int, default=47)
