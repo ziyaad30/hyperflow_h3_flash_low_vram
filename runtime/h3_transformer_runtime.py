@@ -1,0 +1,113 @@
+"""Bind a real GGUF block to the standalone transformer block implementation.
+
+This is the correctness/reference projection path. Quantized projections are
+decoded one at a time by h3_block_loader; no merged factor matrices are built.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from engine.transformer_block import (
+    BlockInputs, BlockWeights, MiniMaxH3HyperFlowBlock,
+)
+from runtime.h3_block_loader import H3BlockDispatch, apply_linear
+
+
+def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device) -> torch.Tensor:
+    tensor = ref.tensor
+    name = ref.quant
+    raw = np.ascontiguousarray(tensor.data)
+    count = int(np.prod(shape))
+    if name == "BF16":
+        if raw.dtype != np.uint8 or raw.nbytes != count * 2:
+            raise ValueError(f"{ref.name}: expected {count * 2} BF16 bytes")
+        value = torch.from_numpy(raw.view("<u2").reshape(shape).copy()).view(torch.bfloat16)
+    elif name == "F32":
+        value = torch.from_numpy(np.asarray(raw, dtype=np.float32).reshape(shape).copy())
+    else:
+        raise TypeError(f"{ref.name}: unsupported auxiliary dtype {name}")
+    return value.to(device=device)
+
+
+def build_3axis_rope(position_ids: torch.Tensor, *, rope_freq_dim: int = 16,
+                     theta: float = 10000.0) -> tuple[torch.Tensor, torch.Tensor]:
+    if position_ids.ndim != 2 or position_ids.shape[1] != 3:
+        raise ValueError("position_ids must be [tokens,3]")
+    positions = position_ids.to(torch.float32)
+    inv = 1.0 / (theta ** (
+        torch.arange(0, 2 * rope_freq_dim, 2, device=positions.device, dtype=torch.float32)
+        / (2 * rope_freq_dim)
+    ))
+    axes = [(positions[:, i:i+1] * inv).squeeze(1) for i in range(3)]
+    freq = torch.cat(axes, dim=-1)
+    freq = torch.cat((freq, freq), dim=-1)
+    return freq.cos(), freq.sin()
+
+
+def _apply_3axis_rope(x: torch.Tensor, cos: torch.Tensor,
+                      sin: torch.Tensor) -> torch.Tensor:
+    rotary = cos.shape[-1]
+    if rotary != 96 or sin.shape != cos.shape or x.shape[0] != cos.shape[0]:
+        raise ValueError("H3 RoPE expects [tokens,96] cosine/sine tables")
+    first, second = x[..., :rotary // 2], x[..., rotary // 2:rotary]
+    rotated = torch.cat((-second, first), dim=-1)
+    return torch.cat((
+        x[..., :rotary] * cos[:, None, :] + rotated * sin[:, None, :],
+        x[..., rotary:],
+    ), dim=-1)
+
+
+class H3BlockRuntime:
+    """One real checkpoint block connected to the standalone block forward."""
+
+    def __init__(self, tensors: dict[str, Any], block_index: int,
+                 device: str | torch.device = "cuda"):
+        self.device = torch.device(device)
+        self.dispatch = H3BlockDispatch(tensors, block_index)
+        shared = self.dispatch.shared
+        hidden, head_dim = 5376, 128
+        self.weights = BlockWeights(
+            adaln_weight=_aux_tensor(shared["adaln_weight"], (18 * hidden, 16), self.device),
+            adaln_bias=_aux_tensor(shared["adaln_bias"], (18 * hidden,), self.device),
+            norm1_weight=_aux_tensor(shared["norm1"], (hidden,), self.device),
+            norm2_weight=_aux_tensor(shared["norm2"], (hidden,), self.device),
+            q_norm_weight=_aux_tensor(shared["q_norm"], (head_dim,), self.device),
+            k_norm_weight=_aux_tensor(shared["k_norm"], (head_dim,), self.device),
+        )
+
+        def project(name: str, x: torch.Tensor) -> torch.Tensor:
+            if name == "qkv":
+                return torch.cat(self.dispatch.project_qkv(x), dim=-1)
+            if name == "attn.out_proj":
+                return apply_linear(x, self.dispatch.out)
+            if name == "mlp.fc1":
+                return apply_linear(x, self.dispatch.fc1)
+            if name == "mlp.fc2":
+                return apply_linear(x, self.dispatch.fc2)
+            raise KeyError(f"unknown H3 projection: {name}")
+
+        def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+            q = q.permute(1, 0, 2).unsqueeze(0)
+            k = k.permute(1, 0, 2).unsqueeze(0)
+            v = v.permute(1, 0, 2).unsqueeze(0)
+            out = F.scaled_dot_product_attention(q, k, v, dropout_p=0.0, is_causal=False)
+            return out.squeeze(0).permute(1, 0, 2)
+
+        def rope(q: torch.Tensor, k: torch.Tensor,
+                 cos: torch.Tensor, sin: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+            return _apply_3axis_rope(q, cos, sin), _apply_3axis_rope(k, cos, sin)
+
+        self.block = MiniMaxH3HyperFlowBlock(
+            self.weights, project, attention, rope, heads=56, head_dim=128
+        )
+
+    def __call__(self, inputs: BlockInputs) -> torch.Tensor:
+        return self.block(inputs)
+
+    def describe(self) -> dict[str, Any]:
+        return self.dispatch.describe()
