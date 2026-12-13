@@ -723,3 +723,8 @@ The first result was invalid due to missing per-block prefixes in projection loo
 ### Stage 90 — full block layout census: PASS; rank metadata correction pending rerun
 
 All 47 blocks found; all required shared tensors present. Layout counts: 29 fused/dense/dense/dense, 16 fully factorized, one factorized attention/FC1 with dense FC2, and one fused attention/FC1 with factorized FC2. Quant types recorded in the diagnostic output. The script initially reported factor ranks on the reversed GGUF input axis; it has been corrected to use `shape[-1]`. Rerun Stage 90 to validate exact rank values.
+
+
+## Stage 90 — checkpoint-wide dispatch census
+
+The supplied rerun confirms 47/47 block namespaces, no missing shared tensors, and four supported layout families (29 fused/dense/dense/dense; 16 fully factorized; one factorized QKV/out/FC1 with dense FC2; one fused QKV/out/FC1 with factorized FC2). Per-block QKV ranks are variable and correctly exposed. A final diagnostic correction changed factorized out/FC1/FC2 rank extraction from the reversed input axis to the rank axis. Rerun Stage 90 once more before freezing the complete dispatch manifest. No model execution result is implied by this inventory.
