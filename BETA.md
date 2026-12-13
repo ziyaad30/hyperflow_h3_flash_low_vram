@@ -332,3 +332,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 51 — sequential factorised V down+up composition: AWAITING TEST
 
 - Test V path `[16384,5376] → [16384,512] → [16384,7168]`, retaining the rank-512 intermediate on GPU and comparing against sequential PyTorch reference.
+
+
+### Stage 51 — sequential factorised V down+up composition: PASS
+
+- V path `[16384,5376] → [16384,512] → [16384,7168]` passed: max abs error `2.9563904e-5`, RMSE `1.7555146e-6`, median combined time `2.653519 s`, peak VRAM `1603.45 MiB`.
+- Q, K and V factorised compositions are now individually validated end-to-end.
+
+### Stage 52 — complete factorised Q/K/V composition: AWAITING TEST
+
+- Added `debug/52_q4k_factorised_qkv_composition_16384_tokens.py` to execute all three down+up paths from a shared input, reusing intermediate scratch and retaining Q/K/V outputs. Each output is checked against its sequential PyTorch reference. Five warmed repeats; `2e-4` tolerance.
