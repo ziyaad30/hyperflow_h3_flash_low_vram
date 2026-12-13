@@ -1033,3 +1033,14 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/76_block10_swiglu_mlp_composition.py`. Loads actual block-10 Q4_K FC1 down/up and Q6_K FC2 down/up factors, composes both low-rank projections, splits the packed FC1 result into value/gate halves, applies `SiLU(gate) * value`, then composes FC2.
 - Runs a bounded 256-token CUDA forward and checks every intermediate/output shape and finiteness. Uses the existing GGUF dequantizer as the reference weight decoder; no model-wide load or disk writes.
+
+
+## Stage 76 — block 10 SwiGLU MLP: PASS
+
+- Actual block-10 factorised FC1 Q4_K → packed value/gate split → `SiLU(gate) * value` → factorised FC2 Q6_K completed for 256 tokens. Intermediate dimensions were `[256,512]`, `[256,28672]`, `[256,14336]`, `[256,512]`, output `[256,5376]`; output finite. Reported runtime 0.0952 s and peak CUDA allocation 176.06 MiB.
+- Confirms the block's actual low-rank SwiGLU path executes end-to-end. Stage 77 now integrates this with AdaLN, QKV, QK RMSNorm, 3-axis RoPE, noncausal attention, output projection and both residuals.
+
+## Stage 77 — integrated block 10 forward: AWAITING TEST
+
+- Added `debug/77_block10_integrated_forward.py`: loads the actual block-10 GGUF parameters and executes the full pre-norm AdaLN transformer block for 128 packed tokens. Includes factorised Q/K/V and output projections, Q/K RMSNorm, 3-axis partial RoPE, noncausal SDPA, SwiGLU MLP and gated residuals.
+- Checks output shape and finiteness; reports runtime and peak VRAM. Synthetic packed input, deterministic time embedding and position IDs; no model-wide load or disk writes.
