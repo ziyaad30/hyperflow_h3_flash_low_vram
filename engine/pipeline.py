@@ -196,8 +196,8 @@ def generate_h3_fl2va(
     tensor_map = {str(t.name): t for t in reader.tensors}
     top_weights = load_h3_top_level_weights(tensor_map, device=device)
     geometry = prepared.geometry
-    report_stage("denoising")
     try:
+        report_stage("denoising")
         denoised = denoise_h3_fl2va(
             video_patches=prepared.latents.video_patches,
             audio_rows=prepared.latents.audio_rows,
