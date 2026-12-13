@@ -197,7 +197,7 @@ def api_generate():
             raise ValueError("Choose 1 diagnostic step or an official 4, 6 or 8-step schedule.")
         if trim < 1:
             raise ValueError("Working-set trim interval must be positive.")
-        attention = request.form.get("attention", "triton")
+        attention = request.form.get("attention", "sdpa")
         if attention not in ("triton", "sdpa"):
             raise ValueError("Invalid attention backend.")
         update_form = request.form.get("update_form", "blend")
@@ -295,7 +295,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="grid2">
 <div class="field"><label for="steps">Inference steps</label><select id="steps" name="steps"><option value="1" selected>1 · Diagnostic</option><option value="4">4 · Quick preview</option><option value="6">6 · Balanced</option><option value="8">8 · More refinement</option></select></div>
 <div class="field"><label for="seed">Seed</label><input id="seed" name="seed" type="number" value="1234"></div>
-<div class="field"><label for="attention">Attention backend</label><select id="attention" name="attention"><option value="triton" selected>Triton</option><option value="sdpa">PyTorch SDPA</option></select></div>
+<div class="field"><label for="attention">Attention backend</label><select id="attention" name="attention"><option value="triton">Triton</option><option value="sdpa" selected>PyTorch SDPA</option></select></div>
 <div class="field"><label for="update_form">Update mode</label><select id="update_form" name="update_form"><option value="blend" selected>Blend · default</option><option value="velocity">Velocity</option></select></div>
 </div>
 <div class="field"><label for="trim_interval">Working-set trim interval <span class="hint">Completed blocks</span></label><input id="trim_interval" name="trim_interval" type="number" min="1" max="47" value="7"></div>
