@@ -119,6 +119,7 @@ def denoise_h3_fl2va(
         device=device,
         attention_backend=attention_backend,
         trim_block_interval=settings.WORKING_SET_TRIM_BLOCK_INTERVAL,
+        trim_enabled=settings.WORKING_SET_TRIM_ENABLED,
     )
     text_refiner = H3TokenRefinerRuntime(
         gguf_tensors, device=device, attention_backend=attention_backend
