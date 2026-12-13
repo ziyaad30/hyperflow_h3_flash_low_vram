@@ -26,7 +26,7 @@ def main():
             elif qkv_factors:
                 for k in ("q","k","v"):
                     t=ts[p+f"attn.{k}_proj.down.weight"]
-                    ranks[k]=int(t.shape[0]); quant[k]=qtype(t)
+                    ranks[k]=int(t.shape[-1]); quant[k]=qtype(t)
             for key,name in (("out","attn.out_proj"),("fc1","mlp.fc1"),("fc2","mlp.fc2")):
                 down=p+name+".down.weight"; up=p+name+".up.weight"; dense=p+name+".weight"
                 if down in ts and up in ts:
