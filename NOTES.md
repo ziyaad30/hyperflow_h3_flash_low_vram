@@ -1244,3 +1244,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `runtime/h3_transformer_runtime.py`, binding actual GGUF shared BF16 parameters and the existing checkpoint-driven `H3BlockDispatch` projection loader to the standalone transformer block. It uses noncausal SDPA and explicit 3-axis RoPE inputs. Quantized projection weights are decoded one projection at a time; factorized linears remain two separate projections.
 - Added `debug/94_real_gguf_transformer_block.py`: executes one actual checkpoint block (block 10) through the new runtime using real GGUF projection and normalization/AdaLN weights, two timestep pairs and six packed modality rows. This is the first test of the reusable runtime against real checkpoint weights, not full 47-block or end-to-end FL2VA generation.
 - Stages 92 and 93 passed their original synthetic contracts; their scripts were updated to use the corrected packed AdaLN index API. Stage 94 is awaiting local execution.
+
+
+## Stage 94 PASS and Stage 95 Triton projection integration
+
+- User ran Stage 94 on CUDA using the actual GGUF block 10: all four projection groups were factorized; ranks Q/K/V=512/256/512, output=512, FC1=512, FC2=512. Six packed tokens, two timestep pairs, output [6,5376] finite, 0.654 s, peak allocated VRAM 70.64 MiB.
+- This validates the real-weight single-block forward for block 10. It does not validate all 47 blocks or end-to-end FL2VA.
+- Added `runtime/h3_triton_gemm.py`: standalone SM75 Triton fused Q4_K/Q6_K decode+linear kernels based on the already parity-validated kernels. Supports arbitrary output rows and token rows in groups of four.
+- Updated `runtime/h3_block_loader.py`: CUDA Q4_K/Q6_K dense projections and factorized down/up projections now dispatch to Triton; CPU and unsupported formats retain the reference dequantize/F.linear fallback. Fused QKV uses the same projection dispatch path.
+- Added Stage 95 `debug/95_real_gguf_triton_projection_parity.py`: compares actual block-10 Q/K/V, attention output, FC1 and FC2 Triton projections against GGUF reference dequantization at six tokens. Awaiting local execution.
+- Important: Stage 94 was executed before the Triton backend was wired in; Stage 95 validates the new backend independently before rerunning the real block forward through it.
