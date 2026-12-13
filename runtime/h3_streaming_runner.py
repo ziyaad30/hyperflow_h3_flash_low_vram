@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import json
 import torch
+
+from runtime.h3_working_set import trim_process_working_set
 
 from engine.transformer_block import BlockInputs
 from runtime.h3_transformer_runtime import H3BlockRuntime
@@ -18,12 +21,16 @@ class H3StreamingBlockRunner:
         *,
         device: str | torch.device = "cuda",
         attention_backend: str = "triton",
+        trim_block_interval: int = 7,
     ):
         self.tensors = tensors
         self.device = torch.device(device)
         if attention_backend not in ("sdpa", "triton"):
             raise ValueError("attention_backend must be 'sdpa' or 'triton'")
         self.attention_backend = attention_backend
+        if isinstance(trim_block_interval, bool) or int(trim_block_interval) <= 0:
+            raise ValueError("trim_block_interval must be a positive integer")
+        self.trim_block_interval = int(trim_block_interval)
 
     @torch.no_grad()
     def __call__(
@@ -49,3 +56,22 @@ class H3StreamingBlockRunner:
             return output
         finally:
             del runtime
+
+        completed = stored_index + 1
+        if completed % self.trim_block_interval == 0 or stored_index == 46:
+            memory = trim_process_working_set()
+            before = memory["before_bytes"]
+            after = memory["after_bytes"]
+            print(
+                json.dumps(
+                    {
+                        "event": "trim",
+                        "block": f"{completed}/47",
+                        "working_set": "PASS" if memory["trimmed"] else "SKIP",
+                        "ram_before_mib": None if before is None else round(before / 1048576),
+                        "ram_after_mib": None if after is None else round(after / 1048576),
+                    },
+                    separators=(",", ":"),
+                ),
+                flush=True,
+            )
