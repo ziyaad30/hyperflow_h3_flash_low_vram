@@ -1,4 +1,4 @@
-"""SM75-compatible query-tiled online-softmax attention for MiniMax-H3."""
+"""SM75-compatible query-tiled online-softmax attention for MiniMax-H3 DiT and ViT3D VAE."""
 
 from __future__ import annotations
 
@@ -46,12 +46,12 @@ def _query_tiled_attention(Q, K, V, O,
 
 def triton_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
                      block_q: int = 4, block_k: int = 16) -> torch.Tensor:
-    """Noncausal attention for [tokens, heads, 128], with FP32 online reductions."""
+    """Noncausal attention for [tokens, heads, 64 or 128], with FP32 online reductions."""
     if q.ndim != 3 or q.shape != k.shape or q.shape != v.shape:
         raise ValueError("q, k and v must share [tokens, heads, head_dim] shape")
     tokens, heads, head_dim = q.shape
-    if tokens <= 0 or head_dim != 128:
-        raise ValueError("H3 attention requires positive tokens and head_dim=128")
+    if tokens <= 0 or head_dim not in (64, 128):
+        raise ValueError("H3 attention requires positive tokens and head_dim 64 or 128")
     if not (q.is_cuda and k.is_cuda and v.is_cuda):
         raise ValueError("Triton attention requires CUDA tensors")
     if q.device != k.device or q.device != v.device:
