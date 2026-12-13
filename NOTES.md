@@ -1359,3 +1359,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Implements the HyperFlow endpoint blend `emb_t + 0.25 * (emb_r - emb_t)`, producing the `[num_time_pairs,16]` tensor consumed by the existing AdaLN block path.
 - Weight tensors are injected explicitly; the module does not guess GGUF tensor names or materialize model weights. This keeps checkpoint mapping separate until exact GGUF names/shapes are verified.
 - No Diffusers/HyperFlow imports and no profiling-only test added. This is a real conditioning component, not end-to-end generation.
+
+
+## Stage 107 — packed multimodal sequence assembly
+
+- Added `engine/packed_sequence.py` to assemble projected video, text and audio rows into the single packed H3 transformer sequence.
+- The caller supplies explicit modality row indices and per-row (t,h,w) RoPE positions. The assembler emits packed hidden rows, modality tags (video=0, text=1, audio=2), positions, and retains each modality's packed indices.
+- It rejects overlapping, out-of-range, incomplete or padded layouts rather than silently guessing an ordering. It also provides output-row extraction in original modality order.
+- This is the packed layout layer; checkpoint projections, token-refiner weights, logical block mapping, Euler integration and VAE decode are still being integrated. No generation pass claimed.
