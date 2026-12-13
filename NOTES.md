@@ -1486,3 +1486,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - For the default 512×288 canvas, latent geometry is derived from the 16× video VAE compression and H3's 2×2 transformer patching; no token/frame dimensions are hard-coded.
 - Added `management/settings.py` with the current local transformer GGUF, Qwen3-VL-4B GGUF, ClipProj, LightVAE-Lite video VAE, FP32 audio VAE, output directory and hardware/runtime defaults.
 - Added a minimal `requirements.txt`. The custom llama-cpp-python build with block-24 capture remains a separately installed dependency and is not replaced by a stock pip package.
+
+
+## Stage 123 — end-to-end pipeline and MP4 muxing
+
+- Added `engine/pipeline.py` to connect prompt conditioning, request geometry, GGUF top-level loading, streamed FL2VA denoising, then release the DiT before sequential video/audio VAE decoding.
+- The pipeline accepts the user's existing Qwen block-24 text conditioner as a callback, so the custom llama-cpp capture stays isolated and is not replaced with a stock binding.
+- Added `runtime/h3_media_writer.py` to stream RGB frames and stereo PCM through FFmpeg into H.264/AAC MP4. Audio is trimmed/padded to the exact video frame duration; only final media and a temporary WAV are written, never intermediate latents.
+- This completes the intended code path from prompt callback to decoded video/audio tensors and MP4 muxer. It is still unverified on the local machine; first run must confirm GGUF names, VAE tensor inventories, INT8 GEMM, memory peaks and output quality.
