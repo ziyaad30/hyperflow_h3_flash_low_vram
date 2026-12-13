@@ -53,7 +53,6 @@ class H3StreamingBlockRunner:
                 raise RuntimeError(
                     f"block {stored_index}->{logical_index} returned {tuple(output.shape)}"
                 )
-            return output
         finally:
             del runtime
 
@@ -75,3 +74,4 @@ class H3StreamingBlockRunner:
                 ),
                 flush=True,
             )
+        return output
