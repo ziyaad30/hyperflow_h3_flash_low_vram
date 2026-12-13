@@ -78,12 +78,27 @@ def _open_rgb_image(source) -> Image.Image:
         with Image.open(source) as image:
             return image.convert("RGB")
     if isinstance(source, np.ndarray):
-        return Image.fromarray(source).convert("RGB")
+        array = source
+        if array.ndim == 2:
+            array = np.repeat(array[..., None], 3, axis=-1)
+        if array.ndim == 3 and array.shape[-1] == 1:
+            array = np.repeat(array, 3, axis=-1)
+        if array.ndim == 3 and array.shape[-1] == 4:
+            array = array[..., :3]
+        if np.issubdtype(array.dtype, np.floating):
+            array = np.clip(array, 0.0, 1.0) * 255.0
+        return Image.fromarray(np.clip(array, 0, 255).astype(np.uint8)).convert("RGB")
     if isinstance(source, torch.Tensor):
         value = source.detach().cpu()
         if value.ndim == 3 and value.shape[0] in (1, 3, 4):
             value = value.permute(1, 2, 0)
         array = value.numpy()
+        if array.ndim == 2:
+            array = np.repeat(array[..., None], 3, axis=-1)
+        if array.ndim == 3 and array.shape[-1] == 1:
+            array = np.repeat(array, 3, axis=-1)
+        if array.ndim == 3 and array.shape[-1] == 4:
+            array = array[..., :3]
         if np.issubdtype(array.dtype, np.floating):
             array = np.clip(array, 0.0, 1.0) * 255.0
         return Image.fromarray(np.clip(array, 0, 255).astype(np.uint8)).convert("RGB")
