@@ -737,3 +737,16 @@ All 47 blocks discovered; all required shared tensors present. Four layout famil
 ## Stage 91 — generic loader implementation added; awaiting local smoke
 
 Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense projection dispatch and streamed factor execution. Added `debug/91_generic_block_loader_smoke.py` to instantiate all 47 descriptors and run representative projection paths on the GTX 1650. Not yet locally validated.
+
+
+## Latest status — 2026-12-13
+
+**Stage 90 PASS; Stage 91 pushed / awaiting local execution.**
+
+- Stage 90 confirms all 47 block layouts and all shared tensors. Layout counts: 29 fused/dense/dense/dense; 16 fully factorised; one factorised/factorised/factorised/dense; one fused/dense/dense/factorised.
+- Final rank manifest confirms variable factor ranks per projection; the generic loader must use each tensor's actual shape.
+- Projection-case integrated check passed for blocks 1, 2, 3 and 46: factorised, mixed, fused and hybrid dispatch all represented; 9.492 s, 596.28 MiB peak VRAM.
+- Added `engine/block_dispatch.py` as the first reusable transformer implementation component. It creates immutable block/projection descriptors from checkpoint tensor metadata and validates factor dimensions and required shared tensors.
+- Added `debug/91_checkpoint_block_dispatch.py`; local execution is pending. No Stage 91 pass is claimed yet.
+
+**Product direction:** continue into the complete standalone transformer, conditioning, HyperFlow sampler/pipeline, video/audio VAEs, low-VRAM runtime and LoRA. Passing block tests are component validation only; end-to-end FL2VA generation remains the objective.
