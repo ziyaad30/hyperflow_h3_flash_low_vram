@@ -35,7 +35,7 @@ class H3LightVAELiteVideoEncoder:
         self.device = torch.device(device)
         self.tile_size = int(tile_size)
         self.tile_overlap_min = int(tile_overlap_min)
-        if self.tile_size <= 0 or self.tile_overlap_min < 0:
+        if self.tile_size <= 0 or self.tile_overlap_min < 0 or self.tile_size % 16 or self.tile_overlap_min % 16:
             raise ValueError("invalid VAE encoder tile geometry")
         self.weights: dict[str, torch.Tensor] = {}
         with safe_open(self.path, framework="pt", device="cpu") as f:
@@ -185,7 +185,7 @@ class H3LightVAELiteVideoEncoder:
     def _tiled_encode_moments(
         self,
         pixels: torch.Tensor,
-        on_progress: Callable[[int, int], None] | None,
+        on_progress: Callable[[int, int, int], None] | None,
         should_abort: Callable[[], bool] | None,
     ) -> torch.Tensor:
         height, width = pixels.shape[-2:]
@@ -200,7 +200,10 @@ class H3LightVAELiteVideoEncoder:
                 if should_abort is not None and should_abort():
                     raise InterruptedError("H3 keyframe VAE encoding cancelled")
                 tile = pixels[..., y0:y0 + yh, x0:x0 + xw]
-                row.append(self._encode_tile(tile, on_progress, should_abort))
+                tile_progress = None if on_progress is None else (
+                    lambda level, block, tile_id=tile_number: on_progress(tile_id + 1, level, block)
+                )
+                row.append(self._encode_tile(tile, tile_progress, should_abort))
                 tile_number += 1
             rows.append(row)
 
@@ -214,9 +217,9 @@ class H3LightVAELiteVideoEncoder:
                     tile = self._blend(rows[i - 1][j], tile, latent_y_overlap[i - 1], dim=-2)
                 if j > 0:
                     tile = self._blend(row[j - 1], tile, latent_x_overlap[j - 1], dim=-1)
-                if i < len(rows) - 1:
+                if i < len(rows) - 1 and latent_y_overlap[i] > 0:
                     tile = tile[..., :-latent_y_overlap[i], :]
-                if j < len(row) - 1:
+                if j < len(row) - 1 and latent_x_overlap[j] > 0:
                     tile = tile[..., :, :-latent_x_overlap[j]]
                 result_row.append(tile)
             result_rows.append(torch.cat(result_row, dim=-1))
@@ -246,7 +249,7 @@ class H3LightVAELiteVideoEncoder:
         std = torch.tensor(PIXEL_STD, dtype=torch.float32).view(1, 3, 1, 1, 1)
         x = (x - mean) / std
         x = x.squeeze(2)
-        moments = self._tiled_encode_moments(x, None, should_abort).unsqueeze(2)
+        moments = self._tiled_encode_moments(x, on_progress, should_abort)
         posterior_mean, posterior_logvar = moments.float().chunk(2, dim=1)
         generator = torch.Generator(device="cpu").manual_seed(self._ENCODE_SEED)
         noise = torch.randn(posterior_mean.shape, generator=generator, dtype=torch.float32).to(posterior_mean.device)
