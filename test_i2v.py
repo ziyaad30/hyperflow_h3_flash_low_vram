@@ -84,7 +84,7 @@ def scalerack_magic_kernel_sharp(
     row_indices, row_weights = build_kernel_weights(input_height, height, kernel)
     col_indices, col_weights = build_kernel_weights(input_width, width, kernel)
 
-    pixels = torch.from_numpy(np.ascontiguousarray(source)).to(
+    pixels = torch.from_numpy(np.array(source, copy=True, order="C")).to(
         device=device, dtype=torch.float32
     )
     pixels = _filter_axis_cuda(pixels, row_indices, row_weights, axis=0)
