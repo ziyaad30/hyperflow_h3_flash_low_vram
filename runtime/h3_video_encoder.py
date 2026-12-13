@@ -122,15 +122,15 @@ class _Model(nn.Module):
   self.register_buffer("latents_mean",torch.tensor(cfg["latents_mean"],dtype=torch.float32))
   self.register_buffer("latents_std",torch.tensor(cfg["latents_std"],dtype=torch.float32))
   kept=cfg.get("kept_residual_indices")
-  if kept is None: raise ValueError("H3 encoder checkpoint lacks kept_residual_indices metadata")
-  depth=sum(len(stage.resnets) for stage in self.encoder.down_blocks)
-  if kept!=sorted(set(kept)) or any(i<0 or i>=depth for i in kept):
-   raise ValueError("invalid H3 encoder kept_residual_indices")
-  index=0
-  for stage in self.encoder.down_blocks:
-   for local,block in enumerate(stage.resnets):
-    if index not in kept: stage.resnets[local]=_Shortcut(block)
-    index+=1
+  if kept is not None:
+   depth=sum(len(stage.resnets) for stage in self.encoder.down_blocks)
+   if kept!=sorted(set(kept)) or any(i<0 or i>=depth for i in kept):
+    raise ValueError("invalid H3 encoder kept_residual_indices")
+   index=0
+   for stage in self.encoder.down_blocks:
+    for local,block in enumerate(stage.resnets):
+     if index not in kept: stage.resnets[local]=_Shortcut(block)
+     index+=1
  def _apply(self,fn,recurse=True):
   mean,std=self.latents_mean,self.latents_std
   super()._apply(fn,recurse)
@@ -140,16 +140,47 @@ class _Model(nn.Module):
 
 
 def _config(metadata):
- if not metadata or "architecture" not in metadata: raise ValueError("H3 encoder checkpoint lacks architecture metadata")
- arch=json.loads(metadata["architecture"])
- cfg=dict(DEFAULT); cfg.update(arch.get("teacher_config",arch))
- cfg["kept_residual_indices"]=arch.get("kept_residual_indices",cfg.get("kept_residual_indices"))
- cfg["tile_size"]=arch.get("tile_sample_min_height",cfg.get("tile_size",256))
- cfg["tile_overlap"]=arch.get("tile_sample_min_overlap_height",cfg.get("tile_overlap",64))
+ if not metadata:
+  raise ValueError("MiniMax-H3 VAE checkpoint has no metadata")
+ if "architecture" in metadata:
+  # Compatibility with the earlier standalone encoder checkpoint format.
+  arch=json.loads(metadata["architecture"])
+  cfg=dict(DEFAULT); cfg.update(arch.get("teacher_config",arch))
+  cfg["kept_residual_indices"]=arch.get("kept_residual_indices",cfg.get("kept_residual_indices"))
+  cfg["tile_size"]=arch.get("tile_sample_min_height",cfg.get("tile_size",256))
+  cfg["tile_overlap"]=arch.get("tile_sample_min_overlap_height",cfg.get("tile_overlap",64))
+ elif "minimax_h3_video_vae" in metadata:
+  # Native MiniMax-H3 single-file VAE metadata. The encoder is the original
+  # MiniMax causal 3D CNN; the LightVAE replacement affects the decoder.
+  wrapper=json.loads(metadata["minimax_h3_video_vae"])
+  cfg=dict(DEFAULT)
+  cfg.update(wrapper.get("source_config",wrapper))
+  cfg["latents_mean"]=wrapper.get("latents_mean",cfg["latents_mean"])
+  cfg["latents_std"]=wrapper.get("latents_std",cfg["latents_std"])
+  cfg.pop("kept_residual_indices",None)
+ else:
+  raise ValueError("Unsupported MiniMax-H3 VAE metadata; expected minimax_h3_video_vae")
  if math.prod(cfg["spatial_downsample_factors"])!=16: raise ValueError("H3 encoder spatial compression must be 16")
  if len(cfg["latents_mean"])!=cfg["latent_channels"] or len(cfg["latents_std"])!=cfg["latent_channels"]:
   raise ValueError("H3 encoder latent statistics mismatch")
  return cfg
+
+
+def _native_encoder_key(key):
+ # Native AutoencoderKLMiniMaxH3 names -> this standalone encoder's module names.
+ parts=key.split(".")
+ if len(parts)>=3 and parts[0]=="encoder" and parts[1]=="down":
+  stage=parts[2]
+  if len(parts)>=6 and parts[3]=="block":
+   block=parts[4]
+   module=parts[5]
+   module_map={"norm 1":"norm1","norm 2":"norm2","conv 1":"conv1",
+               "conv 2":"conv2","nin_shortcut":"conv_shortcut"}
+   module=module_map.get(module,module)
+   return ".".join(("encoder","down_blocks",stage,"resnets",block,module,*parts[6:]))
+  if len(parts)>=6 and parts[3]=="downsample" and parts[4]=="conv":
+   return ".".join(("encoder","down_blocks",stage,"downsamplers","0","conv",*parts[5:]))
+ return key
 
 
 def _split_tiles(length,size,overlap):
@@ -202,7 +233,11 @@ class H3LightVAELiteVideoEncoder:
    state={"latents_mean":torch.tensor(cfg["latents_mean"],dtype=torch.float32),
           "latents_std":torch.tensor(cfg["latents_std"],dtype=torch.float32)}
    for key in f.keys():
-    if key.startswith(("encoder.","quant_conv.")): state[key]=f.get_tensor(key)
+    if key.startswith(("encoder.","quant_conv.")):
+     target=_native_encoder_key(key)
+     if target in state:
+      raise ValueError(f"duplicate encoder tensor mapping: {key} -> {target}")
+     state[target]=f.get_tensor(key)
    self.model.load_state_dict(state,strict=True,assign=True)
   self.model.eval().requires_grad_(False).to(device="cpu",dtype=self.dtype)
   self.tile_size=int(tile_size);self.tile_overlap=int(tile_overlap)
