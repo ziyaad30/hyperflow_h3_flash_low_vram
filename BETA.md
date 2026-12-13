@@ -944,3 +944,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Official FL2VA configuration confirms 50 logical layers with blocks 6, 21 and 22 dropped, leaving 47 stored blocks.
 - The packed forward now defaults to that exact pruning map. Compact stored indices map sequentially to the retained logical positions.
 - This is specific to the FL2VA partition; it is not the ref2va mapping.
+
+
+## Stage 116 — GGUF tensor names corrected; token refiner bound
+
+- Corrected top-level tensor lookup to the GGUF-native MiniMax-H3 names: video/audio patch projections, condition projection, proj_in/proj_out timestep MLPs, and final-layer norm/AdaLN/output heads.
+- Added `runtime/h3_token_refiner_runtime.py` to bind and execute both GGUF text-refiner layers with quantized projections and SDPA/Triton attention.
+- Exact local suffix and dtype validation is still required; this code has not yet been executed against the local GGUF.
