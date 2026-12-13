@@ -63,8 +63,10 @@ def main():
         aw=bf16(ts,"blocks.10.adaln_proj.linear.weight",(6*MODALITIES*HIDDEN,16))
         ab=bf16(ts,"blocks.10.adaln_proj.linear.bias",(6*MODALITIES*HIDDEN,))
         temb=torch.linspace(-1,1,16,device=dev).reshape(1,16)
-        mods=F.linear(F.silu(temb).to(torch.bfloat16).float(),aw,ab).reshape(1,6,HIDDEN).repeat(1,MODALITIES,1)
-        mods=mods.reshape(6,MODALITIES,HIDDEN)
+        projected=F.linear(F.silu(temb).to(torch.bfloat16),aw,ab)
+        # AdaLN stores [timestep, modality, six modulation groups, hidden].
+        # Reorder to [group, timestep*modality, hidden], matching Stage 75.
+        mods=projected.reshape(1,MODALITIES,6,HIDDEN).permute(2,0,1,3).reshape(6,MODALITIES,HIDDEN)
         # Three modality tags represented in one packed sequence, all at timestep index zero.
         tags=torch.arange(TOKENS,device=dev)%MODALITIES
         x=torch.randn((TOKENS,HIDDEN),device=dev,dtype=torch.float32)
