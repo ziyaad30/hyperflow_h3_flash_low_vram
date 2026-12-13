@@ -31,7 +31,7 @@ WORKER: threading.Thread | None = None
 STATE: dict[str, Any] = {
     "status": "idle", "stage": "Ready", "message": "Configure a render and press Generate.",
     "progress": 0, "total": 0, "step": 0, "steps": 0, "elapsed": 0.0,
-    "output": None, "error": None, "started": None,
+    "output": None, "error": None, "started": None, "progress_started": None,
 }
 
 
@@ -45,8 +45,17 @@ def _set_state(**values: Any) -> None:
 def _snapshot() -> dict[str, Any]:
     with LOCK:
         data = dict(STATE)
+        now = time.perf_counter()
         if data.get("started") is not None:
-            data["elapsed"] = round(time.perf_counter() - data["started"], 1)
+            data["elapsed"] = round(now - data["started"], 1)
+        progress_started = data.get("progress_started")
+        progress = int(data.get("progress") or 0)
+        total = int(data.get("total") or 0)
+        if data.get("status") == "running" and progress_started is not None and 0 < progress < total:
+            rate_window = max(0.1, now - progress_started)
+            data["eta"] = round((total - progress) * rate_window / progress, 1)
+        else:
+            data["eta"] = None
         return data
 
 
@@ -66,7 +75,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
     started = time.perf_counter()
     _set_state(status="running", stage="Starting", message="Preparing the generation pipeline.",
                progress=0, total=config["steps"] * 47, step=0, steps=config["steps"],
-               output=None, error=None, started=started)
+               output=None, error=None, started=started, progress_started=None)
     output = VIDEO_DIR / config["filename"]
 
     def stage(name: str) -> None:
@@ -75,10 +84,16 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
     def step_done(step: int, total: int) -> None:
         _set_state(step=step, steps=total, message=f"Denoising · step {step} of {total}")
 
+    progress_started: float | None = None
+
     def block_done(step: int, stored: int, logical: int) -> None:
+        nonlocal progress_started
+        if progress_started is None:
+            progress_started = time.perf_counter()
         complete = (step - 1) * 47 + stored + 1
         total = config["steps"] * 47
         _set_state(progress=complete, total=total, step=step,
+                   progress_started=progress_started,
                    message=f"Transformer blocks · {complete}/{total} · step {step}/{config['steps']}")
 
     def mux_done(frame: int, total: int) -> None:
@@ -277,7 +292,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="field"><label for="filename">Output filename <span class="hint">Saved in /videos</span></label><input id="filename" name="filename" type="text" placeholder="h3_preview.mp4"></div>
 <div class="actions"><button class="btn primary" id="generate" type="submit">Generate video <span aria-hidden="true">↗</span></button><button class="btn danger" id="cancel" type="button" disabled>Cancel</button></div>
 </form></div></section>
-<section class="panel"><div class="panelhead"><div><div class="eyebrow">02 / Live activity</div><h2>Render monitor</h2></div><span class="pill" id="elapsed">00:00</span></div>
+<section class="panel"><div class="panelhead"><div><div class="eyebrow">02 / Live activity</div><h2>Render monitor</h2></div><div style="display:flex;gap:8px"><span class="pill" id="elapsed">00:00:00</span><span class="pill" id="eta">ETA —</span></div></div>
 <div class="preview" id="preview"><div class="placeholder" id="placeholder"><div class="glyph">◫</div><p>Your generated video appears here.</p><p>Video and audio are rendered together.</p></div><video id="player" controls playsinline hidden></video></div>
 <div class="activity">
 <div class="statusline"><div class="status"><span class="dot" id="dot"></span><span id="status">READY</span></div><span class="stage" id="stage">Waiting for a render</span></div>
@@ -292,7 +307,7 @@ const $=id=>document.getElementById(id);let poll=null;
 function fmt(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),v=s%60;return [h,m,v].map(x=>String(x).padStart(2,'0')).join(':')}
 function render(s){
  const running=s.status==='running';$('dot').className='dot '+s.status;$('status').textContent=(s.status||'idle').toUpperCase();$('stage').textContent=s.stage||'Ready';
- $('message').textContent=s.message||'';$('elapsed').textContent=fmt(s.elapsed);
+ $('message').textContent=s.message||'';$('elapsed').textContent='ELAPSED '+fmt(s.elapsed);$('eta').textContent=s.eta==null?'ETA —':'ETA '+fmt(s.eta);
  const p=s.total?Math.round((s.progress||0)/s.total*100):0;$('fill').style.width=p+'%';$('percent').textContent=p+'%';
  $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' transformer blocks';
  $('generate').disabled=running;$('cancel').disabled=!running;
