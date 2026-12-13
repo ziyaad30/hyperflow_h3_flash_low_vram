@@ -851,3 +851,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - SDPA vs Triton: max absolute error 0.2265625; RMSE 0.0008484125; reference RMS 666.3441; normalized RMSE 1.27323e-6.
 - Peak allocated VRAM: SDPA 2,059.41 MiB; Triton 2,143.41 MiB. Triton is numerically validated but uses 84 MiB more peak allocation in this run. SDPA therefore remains the default; Triton is selectable.
 - Stage 102: stream all 47 real GGUF blocks with Triton attention at 128 tokens, checking finite outputs and peak VRAM. Awaiting local execution. This still does not constitute multimodal FL2VA generation.
+
+
+## Stage 102 PASS — streamed full block stack; host RAM warning
+
+- All 47 stored GGUF blocks passed sequentially with Triton attention at 128 tokens. Finite [128,5376] output; 52.606 s; peak CUDA allocation 183.89 MiB.
+- Important: user reported system RAM at 15.7/15.9 GB. This is near exhaustion and blocks scaling toward full FL2VA until host-memory behavior is diagnosed. Low VRAM does not mean low total memory use.
+- Stage 103 is pushed to report Windows system available RAM, process working set and private bytes at reader/index creation and every eight blocks. It will distinguish process-private growth from mapped/file-backed working-set pressure. No memory optimization is claimed yet.
