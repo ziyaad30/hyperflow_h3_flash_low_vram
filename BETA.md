@@ -288,3 +288,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 47 — factorised K-projection up GEMM: AWAITING TEST
 
 - Next test `blocks.10.attn.k_proj.up.weight`, logical shape `[7168,256]`, at 16,384 tokens against GGUF reference dequantization and PyTorch `F.linear`.
+
+
+### Stage 47 — factorised K-projection up GEMM: PASS
+
+- K-up logical shape `[7168,256]` passed at 16,384 tokens: max abs error `1.4495850e-4`, RMSE `1.8969407e-6`, median `0.844744 s`, peak VRAM `464.98 MiB`.
+
+### Stage 48 — factorised V-projection up GEMM: AWAITING TEST
+
+- Next test `blocks.10.attn.v_proj.up.weight`, logical shape `[7168,512]`, at 16,384 tokens against GGUF reference dequantization and PyTorch `F.linear`.
