@@ -180,7 +180,13 @@ def denoise_h3_fl2va(
             stochastic_sampling=stochastic_sampling,
             video_generator=generator,
             audio_generator=generator,
+            inplace=True,
         )
+        # The previous packed hidden state and velocity tensors are no longer
+        # needed once both modality updates have completed. Drop them before
+        # starting the next transformer pass to avoid overlapping two steps'
+        # full packed activations in VRAM.
+        del forward
         if on_step is not None:
             on_step(step + 1, len(raw_grid) - 1)
 
