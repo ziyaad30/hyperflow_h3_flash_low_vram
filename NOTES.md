@@ -1078,3 +1078,12 @@ The complete real-weight block-10 path passed at 1024 tokens on the GTX 1650. Ou
 ### Stage 81 — integrated block-10 forward at 2048 tokens: PASS
 
 The complete real-weight block-10 forward passed at 2048 tokens on the GTX 1650. Output `[2048,5376]` finite; runtime 0.3349 s; peak allocated VRAM 1006.67 MiB. Relative to 1024 tokens, peak allocation rose 398.14 MiB and runtime 0.1501 s. Stage 82 advances to 4096 tokens. This sequence-length ladder validates one block only; after this capacity check, return to architectural validation across additional actual blocks rather than continuing an open-ended token sweep.
+
+
+### Stage 82 — integrated block-10 forward at 4096 tokens: PASS
+
+The complete real-weight block-10 path passed at 4096 tokens on the GTX 1650. Output `[4096,5376]` finite; runtime 0.6965 s; peak allocated VRAM 1806.97 MiB. This completes the planned sequence-length capacity ladder (128–4096 tokens). Do not extend this ladder further. Next priority is mapping factor ranks and quant types across all 47 real transformer blocks so the engine can load each block correctly without assuming block 10's ranks.
+
+### Stage 83 — all-block factor map: AWAITING TEST
+
+`debug/83_all_block_factor_map.py` inventories each block's factorized projection ranks and quant types, grouping blocks with identical signatures. Its compact output will guide a generic block loader and representative cross-block forward validation.
