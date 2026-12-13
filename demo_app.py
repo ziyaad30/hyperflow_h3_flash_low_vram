@@ -191,8 +191,8 @@ def api_generate():
         steps = int(request.form.get("steps", "1"))
         seed = int(request.form.get("seed", "-1"))
         trim = int(request.form.get("trim_interval", "7"))
-        if frames < 7 or frames > 483 or frames % 7:
-            raise ValueError("Frame count must be a multiple of 7, from 7 to 483.")
+        if frames < 5 or frames > 481 or (frames - 5) % 17:
+            raise ValueError("MiniMax-H3 frame count must follow 17 × n + 5 (5, 22, 39, 56, ...).")
         if width < 32 or height < 32 or width > 1280 or height > 1280 or width % 32 or height % 32:
             raise ValueError("Width and height must be multiples of 32, from 32 to 1280.")
         if steps not in (1, 4, 6, 8):
@@ -299,7 +299,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="field"><label for="prompt">Describe your scene <span class="hint">Required</span></label><textarea id="prompt" name="prompt" required placeholder="Describe the scene...">A woman with blonde hair looks at the camera.</textarea></div>
 <div class="sectionlabel">Output geometry</div>
 <div class="grid3">
-<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="7" max="483" step="7" value="42"></div>
+<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="5" max="481" step="17" value="39"></div>
 <div class="field"><label for="width">Width</label><input id="width" name="width" type="number" min="32" max="1280" step="32" value="512"></div>
 <div class="field"><label for="height">Height</label><input id="height" name="height" type="number" min="32" max="1280" step="32" value="288"></div>
 </div>
