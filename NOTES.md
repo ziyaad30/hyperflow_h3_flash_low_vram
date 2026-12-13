@@ -1531,3 +1531,9 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added per-transformer-block progress during streamed DiT execution (step, stored block, logical block), in addition to per-step callbacks.
 - Added cancellable MP4 frame streaming with per-frame progress. An aborted/failed mux removes the partial output and temporary WAV.
 - These hooks let the UI remain responsive during long stages without writing intermediate latent/debug files.
+
+
+## Stage 128 — one-call MP4 entry point
+
+- Added `generate_h3_fl2va_to_file`: runs the standalone FL2VA pipeline, then streams video frames and audio into the final MP4 without requiring callers to manually connect the writer.
+- Exposes per-frame mux progress and passes the same abort callback through generation and muxing. Lower-level tensor-returning `generate_h3_fl2va` remains available.
