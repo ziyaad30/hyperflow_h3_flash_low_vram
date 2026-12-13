@@ -858,3 +858,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - All 47 stored GGUF blocks passed sequentially with Triton attention at 128 tokens. Finite [128,5376] output; 52.606 s; peak CUDA allocation 183.89 MiB.
 - Important: user reported system RAM at 15.7/15.9 GB. This is near exhaustion and blocks scaling toward full FL2VA until host-memory behavior is diagnosed. Low VRAM does not mean low total memory use.
 - Stage 103 is pushed to report Windows system available RAM, process working set and private bytes at reader/index creation and every eight blocks. It will distinguish process-private growth from mapped/file-backed working-set pressure. No memory optimization is claimed yet.
+
+
+## Stage 103 result / Stage 104 implementation
+
+- Stage 103: all 47 blocks completed at 128 tokens with finite output in 42.025 s; peak CUDA allocation 183.89 MiB.
+- System RAM increased from 11.36 GB used (4.50 GB available) to 15.35 GB used (0.51 GB available). The process working-set/private counters returned invalid 0.0 GB readings, so source attribution remains unresolved.
+- Removed an unnecessary full-size CPU copy from the Triton GGUF projection path. The mapped tensor payload is now viewed by PyTorch and transferred directly to CUDA; Triton only reads it. This should reduce transient host-memory duplication.
+- No further profiling-only test has been added. The change is awaiting validation during the next meaningful runtime execution; no RAM reduction or full FL2VA success is claimed yet.
