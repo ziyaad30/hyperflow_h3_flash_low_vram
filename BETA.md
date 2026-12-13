@@ -607,3 +607,14 @@ GTX 1650: full block-10 forward passed at 1024 tokens with finite `[1024,5376]` 
 Run `debug/81_block10_integrated_forward_2048.py` to check the next sequence-length step and VRAM use.
 
 - 2026-12-13: Stage 80 passed; Stage 81 pushed.
+
+
+### Stage 81 — integrated block-10 forward at 2048 tokens: PASS
+
+GTX 1650: full block-10 forward passed at 2048 tokens with finite `[2048,5376]` output; 0.3349 s; peak allocated VRAM 1006.67 MiB.
+
+### Stage 82 — integrated block-10 forward at 4096 tokens: AWAITING TEST
+
+Run `debug/82_block10_integrated_forward_4096.py` for the final planned sequence-capacity check. Afterward, shift to validation of other real transformer blocks.
+
+- 2026-12-13: Stage 81 passed; Stage 82 pushed.
