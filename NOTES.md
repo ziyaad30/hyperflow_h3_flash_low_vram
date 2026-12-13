@@ -1267,3 +1267,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Compared with Stage 94's reference projection path, the measured block forward was 0.654 s / 70.64 MiB; Stage 96 measured 0.314 s / 22.52 MiB. These are individual reported runs, not a controlled repeated benchmark, but show the integrated backend is functioning and substantially reduces temporary VRAM in this test.
 - Added Stage 97 `debug/97_gguf_47_block_inventory.py`: constructs dispatch metadata for every actual GGUF block index 0–46, verifies no index gaps and emits compact layout counts plus per-block layout/rank metadata. Awaiting execution.
 - Do not yet infer original 50-layer logical indices from compressed GGUF names alone. Verify the upstream dropped-block mapping before building the complete logical stack.
+
+## Stage 97 PASS and Stage 98
+
+- Stage 97 passed against the actual GGUF: all 47 block indices 0–46 are present and dispatch construction succeeds for every block.
+- Layout counts: 29 fused/dense/dense/dense; 16 factorized/factorized/factorized/factorized; one factorized/factorized/factorized/dense; one fused/dense/dense/factorized. Variable ranks were reported, including block 46 FC2 rank 3072 and block 2's mixed dense FC2.
+- Added Stage 98 `debug/98_real_gguf_triton_layout_forwards.py`: executes actual blocks 0, 2 and 46 through the Triton-enabled runtime, covering fused dense, mixed factorized/dense and hybrid factorized FC2 layouts. It frees each block before loading the next and reports per-block peak VRAM. Awaiting local execution.
+- The inventory confirms checkpoint indices are contiguous 0–46, but does not reveal which original 50-layer logical positions were dropped. Keep logical-index mapping unresolved until the source config/checkpoint metadata provides it.
