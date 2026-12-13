@@ -1109,3 +1109,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - The demo monitor now shows elapsed time and a live transformer ETA. ETA timing begins at the first completed block and updates from the observed block rate, excluding pre-denoising setup.
 - The estimate is shown only while transformer blocks remain; it clears when denoising finishes so it is not mistaken for a whole-pipeline ETA during VAE decode/mux.
 - Pushed to main. Local UI validation is pending.
+
+## Stage 138 — read-only transformer block layout focus diagnostic
+
+- Added `debug/104_block_layout_focus.py` to inspect the actual HyperFlow GGUF projection layouts for stored blocks 8–22, with all-block layout groups for comparison.
+- Reports dense/factorized modes, quantization types, low-rank ranks and packed projection MiB. Uses GGUF metadata/read-only mapped tensor sizes only; it does not dequantize weights, allocate CUDA tensors, instantiate transformer blocks, or alter generation/runtime code.
+- This is intentionally separate from an active generation run. Run it after the current generation finishes; its result will show whether the consistently faster middle blocks have smaller/factorized projection workloads.
+- No sampler, transformer, VAE, text encoder, or running-generation code was changed.
