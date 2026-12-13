@@ -1150,3 +1150,12 @@ Block 2 passed at 128 tokens with Q4_K factorized Q/K/V, attention output and FC
 ### Stage 89 — block-3 fused mixed-quant integrated forward: AWAITING TEST
 
 `debug/89_block3_fused_mixed_integrated_forward.py` tests the fused block-3 layout using Q4_K fused QKV, attention output and FC1, with dense Q6_K FC2. This adds a fused Q4_K path distinct from the all-Q6_K block-0 test.
+
+
+### Stage 89 — block-3 fused mixed-quant integrated forward: PASS
+
+Block 3's fused Q4_K QKV, attention output and FC1 plus dense Q6_K FC2 passed at 128 tokens. Output `[128,5376]` finite; runtime 3.1175 s; peak VRAM 643.87 MiB. This confirms the fused path with mixed quant types.
+
+### Stage 90 — complete 47-block projection dispatch manifest: AWAITING TEST
+
+`debug/90_all_block_dispatch_manifest.py` derives each block's layout directly from tensor presence, records fused/factorized QKV, dense/factorized output/FC1/FC2, factor ranks and quant types, and verifies all shared block tensors. It produces one compact JSON record so the generic loader can be implemented from the full checkpoint map rather than a few representative blocks.
