@@ -16,7 +16,6 @@ import torch.nn.functional as F
 from safetensors import safe_open
 
 from runtime.h3_vae_int8 import H3Int8ConvRotLinear, parse_quant_marker
-from runtime.h3_triton_attention import triton_attention
 from runtime.h3_vae_stats import LATENTS_MEAN, LATENTS_STD, PIXEL_MEAN, PIXEL_STD
 
 
@@ -96,13 +95,14 @@ class _VAEBlock:
         q = F.rms_norm(q, (self.head_dim,), None, self.eps)
         k = F.rms_norm(k, (self.head_dim,), None, self.eps)
         q, k = _apply_rope(q, cos, sin), _apply_rope(k, cos, sin)
-        if q.is_cuda:
-            attended = triton_attention(q[0].contiguous(), k[0].contiguous(), v[0].contiguous())
-            attended = attended.reshape(1, s, self.dim)
-        else:
-            qh, kh, vh = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
-            attended = F.scaled_dot_product_attention(qh, kh, vh, dropout_p=0.0, is_causal=False)
-            attended = attended.transpose(1, 2).reshape(1, s, self.dim)
+        # Use PyTorch SDPA on every device. The optional Triton VAE-attention
+        # module is not part of this standalone checkout, so importing it here
+        # made the entire generation pipeline fail before denoising could start.
+        qh, kh, vh = q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)
+        attended = F.scaled_dot_product_attention(
+            qh, kh, vh, dropout_p=0.0, is_causal=False
+        )
+        attended = attended.transpose(1, 2).reshape(1, s, self.dim)
         x = x + self.out(attended) * self.scale1.to(x.dtype)
         n = F.rms_norm(x, (self.dim,), self.norm2.to(x.dtype), self.eps)
         gate, up = self.ff1(n).chunk(2, dim=-1)
