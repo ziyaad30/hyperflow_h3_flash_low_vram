@@ -651,3 +651,14 @@ All 47 block namespaces contain tensors. Empty factor signatures from Stage 83 a
 Run `debug/85_block0_fused_integrated_forward.py`. It exercises block 0's Q6_K fused QKV and dense attention/MLP projections through a complete integrated block forward.
 
 - 2026-12-13: Stage 84 passed; Stage 85 pushed.
+
+
+### Stage 85 — fused block-0 integrated forward: PASS
+
+GTX 1650, 128 tokens: block 0's real Q6_K fused QKV, dense attention output and dense FC1/FC2 completed the full integrated path. Output `[128,5376]` finite; runtime 4.4021 s; peak allocated VRAM 643.87 MiB.
+
+### Stage 86 — hybrid block-46 integrated forward: AWAITING TEST
+
+Run `debug/86_block46_hybrid_integrated_forward.py`. It validates the hybrid layout: fused QKV/output/FC1 plus factorized Q6_K FC2 at rank 3072.
+
+- 2026-12-13: Stage 85 passed; Stage 86 pushed.
