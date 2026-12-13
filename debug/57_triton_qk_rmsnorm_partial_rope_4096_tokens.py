@@ -28,13 +28,13 @@ def qk_norm_rope(X, W, COS, SIN, Y, TOKENS: tl.constexpr,
     token = row // HEADS
     c = tl.load(COS + token * ROTARY + d, d < ROTARY, other=1.0)
     s = tl.load(SIN + token * ROTARY + d, d < ROTARY, other=0.0)
-    partner_d = tl.where(d < ROTARY // 2, d + ROTARY // 2, d - ROTARY // 2)
+    partner_d = tl.where(d < ROTARY_DIM // 2, d + ROTARY_DIM // 2, d - ROTARY_DIM // 2)
     partner = tl.load(X + row * D + partner_d,
                       (d < ROTARY) & (d < D), other=0).to(tl.float32)
     partner_w = tl.load(W + partner_d,
                         (d < ROTARY) & (d < D), other=0).to(tl.float32)
     partner_normed = partner * tl.rsqrt(mean_sq + EPS) * partner_w
-    rotated = tl.where(d < ROTARY // 2, -partner_normed, partner_normed)
+    rotated = tl.where(d < ROTARY_DIM // 2, -partner_normed, partner_normed)
     out = tl.where(d < ROTARY, normed * c + rotated * s, normed)
     tl.store(Y + row * D + d, out, d < D)
 
@@ -50,7 +50,7 @@ def rope_inputs(device):
 
 def reference(x, weight, cos, sin):
     norm = x * torch.rsqrt(x.square().mean(dim=-1, keepdim=True) + EPS) * weight
-    a, b = norm[..., :ROTARY // 2], norm[..., ROTARY // 2:ROTARY]
+    a, b = norm[..., :ROTARY_DIM // 2], norm[..., ROTARY_DIM // 2:ROTARY]
     rot = torch.cat((-b, a), dim=-1)
     return torch.cat((norm[..., :ROTARY] * cos[:, None, :] +
                       rot * sin[:, None, :], norm[..., ROTARY:]), dim=-1)
