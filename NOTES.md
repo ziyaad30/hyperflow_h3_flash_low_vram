@@ -1505,3 +1505,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added custom non-increasing sigma-sequence support to the full denoising loop while retaining canonical 4/6/8 grids and rejecting non-positive step counts.
 - Added cancellation checks between DiT blocks, video VAE layers/temporal chunks, and audio VAE stages, with progress callbacks for denoising, video layers and audio resblocks.
 - Added strict final decoded frame-count and audio sample-count checks against the request geometry.
+
+
+## Stage 125 — cancellation/progress and bounded media streaming
+
+- Added `should_abort` checks between DiT blocks, video VAE transformer layers and temporal chunks, and BigVGAN audio resblocks/stages.
+- Added progress callbacks for denoising steps, video VAE layers and audio channel/stage/resblock positions.
+- MP4 muxing now converts and writes one video frame at a time instead of allocating a second full-video RGB copy in host RAM.
+- The pipeline validates exact decoded video frames and audio latent-hop sample counts before returning the result.
