@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Callable
 
 import torch
-import torch.nn.functional as F
 
 from engine.transformer_block import h3_swiglu, rms_norm, qk_rms_norm
 
