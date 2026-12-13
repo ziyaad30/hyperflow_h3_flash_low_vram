@@ -561,3 +561,5 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 Initial execution failed before model math because AdaLN output `[1,96768]` was incorrectly reshaped as `[1,6,5376]`. The real layout is `[timestep,3 modalities,6 modulation groups,5376 hidden]`; Stage 75 validated this ordering and row IDs (`timestep_index * 3 + modality_tag`). Corrected `debug/77_block10_integrated_forward.py` now applies that layout. No integrated-forward pass is claimed until rerun succeeds.
 
 - 2026-12-13: Stage 77 initial attempt failed on the incorrect AdaLN reshape; correction pushed for rerun.
+
+Stage 77 second attempt failed at AdaLN because activation was BF16 while checkpoint weight/bias had been promoted to FP32 by the generic loader. Corrected the AdaLN linear to BF16 operands, matching Stage 75's validated BF16 projection. Awaiting rerun; integrated forward remains unvalidated.
