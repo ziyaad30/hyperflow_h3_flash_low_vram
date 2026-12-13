@@ -1179,3 +1179,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Previous-step transformer outputs are released before the next denoising pass; generation uses in-place latent updates while preserving the sampler's non-mutating default for other callers.
 - Commits: `a13f219`, `2cc8c33`, `d6bc590`, `44aa8b0`.
 - Hardware validation and performance comparison are pending.
+
+### Krea-style runtime — native-dtype Triton projection buffers (2026-12-13)
+
+- Quantized projection inputs are no longer copied into full FP32 activation buffers. Triton loads the original activation dtype and converts values to FP32 inside the kernel for accumulation.
+- Projection outputs are stored directly in the activation dtype after FP32 accumulation, eliminating the full FP32 output allocation and subsequent cast.
+- Commits: `06c40eb`, `7237b13`. Quantization and model math are unchanged; hardware validation remains pending.
