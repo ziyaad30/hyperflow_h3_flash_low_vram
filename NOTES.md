@@ -1398,3 +1398,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Ports the released rotary coordinate construction: float64 spatial grids normalized by latent area, 32-unit spatial scale, nonuniform temporal latent spacing (5/3 × 1,4,4,4,4), text-length time offset, and channel-major audio time/width placement.
 - Emits exact packed modality indices/tags and conditioning video row count. T2VA/FL2VA audio conditioning rows remain zero, matching the upstream layout builder.
 - This establishes structural input geometry; it does not yet bind the model's VAE latents, text encoder output, or top-level GGUF weights.
+
+
+## Stage 112 — explicit compact/logical transformer block mapping
+
+- Added `engine/block_mapping.py` to map compact GGUF storage indices onto the model's logical transformer positions.
+- The mapping requires the checkpoint's exact `dropped_blocks` list and validates contiguous stored indices, unique/in-range dropped positions, and the retained count. It does not assume that GGUF block 0 is logical block 0 or invent the three omitted positions.
+- This addresses the known 47 stored block namespaces versus 50 configured logical layers without silently misordering the transformer. The actual dropped-block metadata still must be read from the local checkpoint/config before constructing the runtime stack.
