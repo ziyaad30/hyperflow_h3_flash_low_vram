@@ -56,6 +56,7 @@ def generate_h3_fl2va(
     update_form: str = "blend",
     on_denoise_step: Callable[[int, int], None] | None = None,
     on_video_layer: Callable[[int], None] | None = None,
+    on_audio_progress: Callable[[int, int, int], None] | None = None,
     should_abort: Callable[[], bool] | None = None,
 ) -> H3GenerationResult:
     """Generate and decode a complete text-to-video-and-audio H3 sample.
@@ -146,7 +147,9 @@ def generate_h3_fl2va(
     _release_cuda()
 
     audio_decoder = H3AudioVAEDecoder(settings.AUDIO_VAE, device=device)
-    audio = audio_decoder.decode(audio_latents)
+    audio = audio_decoder.decode(
+        audio_latents, on_progress=on_audio_progress, should_abort=should_abort
+    )
     expected_samples = geometry.audio_latents * 800
     if audio.shape[-1] != expected_samples:
         raise RuntimeError(
