@@ -1724,3 +1724,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Fixed a video-decoder failure where spatial RoPE coordinates covered only `H*W` tokens while the decoder hidden sequence contained `T*H*W` tokens plus five learned/register suffix tokens.
 - The decoder uses spatial-only RoPE, so the `H*W` coordinate grid is now repeated for each temporal latent slice in `[T,H,W]` flattening order. A runtime assertion checks that RoPE and hidden token lengths agree before transformer blocks execute.
 - This addresses the reported 22-frame failure (`1797` versus `261` tokens) after denoising completed. The code change is pushed, but hardware validation is still required; do not treat decoding as verified until the user runs it.
+
+
+### 2026-12-13 — single-pass AdaLN modulation per transformer block
+
+- Changed `MiniMaxH3HyperFlowBlock` to calculate the six selected AdaLN modulation tensors once per block invocation and reuse them for both attention (MSA) and MLP phases.
+- Previously, the identical AdaLN linear projection and packed-row selection were executed twice per block. The revised path preserves the same weights, timestep/modality indices, modulation values and sampler/model math; it removes only the duplicate projection/selection.
+- This is a focused compute reduction. No GTX 1650 speedup or end-to-end validation is claimed until the user's next run.
