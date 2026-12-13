@@ -1555,3 +1555,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Inspection identified the remaining source: `runtime/h3_triton_attention.py` passed BF16 Q/K/V pointers and allocated a BF16 output pointer to the Triton kernel. Its FP32 reductions did not prevent BF16 memory/conversion instructions from being emitted.
 - Updated the attention boundary to convert Q/K/V to contiguous FP32 before launch, allocate FP32 output, and cast the returned tensor to the original dtype in PyTorch. Thus the Triton kernel itself receives only FP32 pointers on SM75.
 - This is a targeted compatibility fix, not yet locally validated. Awaiting the same 22-frame/one-step smoke test rerun.
+
+
+## Stage 131 — live smoke-test progress and read-only GGUF warning
+
+- Updated `test.py` to report compact transformer progress every four stored blocks (plus the first and last), including step, stored/logical block indices and elapsed time. The pipeline already exposed this callback; the smoke test now wires it to visible output.
+- Scoped suppression of PyTorch's non-writable NumPy warning to the exact GGUF mmap conversion in `runtime/h3_triton_gemm.py`. The source is deliberately read-only and is copied to CUDA before kernel use; no code writes through the CPU tensor. This avoids recreating a potentially multi-gigabyte host copy just to silence the warning.
+- These are observability/warning-handling changes only. The current local generation result is still pending; no end-to-end pass is claimed.
