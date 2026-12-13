@@ -12,6 +12,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from gguf.quants import dequantize
+from runtime.h3_triton_gemm import triton_linear
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,8 @@ def apply_linear(x: torch.Tensor, spec: LinearSpec) -> torch.Tensor:
     if x.shape[-1] != spec.input_features:
         raise ValueError(f"{spec.name}: input width {x.shape[-1]} != {spec.input_features}")
     if spec.kind == "dense":
+        if x.is_cuda and spec.dense.quant in ("Q4_K", "Q6_K"):
+            return triton_linear(x, spec.dense, spec.output_features, spec.input_features)
         w = _decode(spec.dense, spec.output_features, spec.input_features,
                     x.device, x.dtype)
         try:
@@ -96,6 +99,9 @@ def apply_linear(x: torch.Tensor, spec: LinearSpec) -> torch.Tensor:
         finally:
             del w
     if spec.kind == "factorized":
+        if x.is_cuda and spec.down.quant in ("Q4_K", "Q6_K") and spec.up.quant in ("Q4_K", "Q6_K"):
+            hidden = triton_linear(x, spec.down, spec.rank, spec.input_features)
+            return triton_linear(hidden, spec.up, spec.output_features, spec.rank)
         down = _decode(spec.down, spec.rank, spec.input_features, x.device, x.dtype)
         hidden = F.linear(x, down)
         del down
@@ -169,8 +175,7 @@ class H3BlockDispatch:
 
     def project_qkv(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         if self.qkv_kind == "fused":
-            w = _decode(self.qkv, 3 * 7168, 5376, x.device, x.dtype)
-            packed = F.linear(x, w)
-            del w
+            spec = LinearSpec("qkv", "dense", 3 * 7168, 5376, dense=self.qkv)
+            packed = apply_linear(x, spec)
             return packed.split(7168, dim=-1)
         return tuple(apply_linear(x, spec) for spec in self.qkv_factors)
