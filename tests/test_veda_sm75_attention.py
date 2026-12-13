@@ -63,12 +63,13 @@ def initialize_msvc_environment() -> None:
 
     # vcvars64.bat changes the child cmd.exe environment. Emit that environment
     # and copy it into this Python process so cpp_extension can find cl/link.
-    # cmd.exe /s /c requires the whole command wrapped in an outer
-    # quote pair when the batch-file path itself contains spaces.
-    command = f'""{vcvars}" x64 >nul && set"'
+    # Use cmd.exe /c (without /s): the batch path is quoted exactly once.
+    # Do not suppress vcvars output; its banner is harmless and set output
+    # below is parsed only from lines containing an environment assignment.
+    command = f'call "{vcvars}" x64 && set'
     try:
         result = subprocess.run(
-            ["cmd.exe", "/d", "/s", "/c", command],
+            ["cmd.exe", "/d", "/c", command],
             capture_output=True,
             text=True,
             check=True,
