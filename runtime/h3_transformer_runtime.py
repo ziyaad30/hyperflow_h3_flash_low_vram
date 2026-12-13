@@ -16,7 +16,6 @@ from engine.transformer_block import (
     BlockInputs, BlockWeights, MiniMaxH3HyperFlowBlock,
 )
 from runtime.h3_block_loader import H3BlockDispatch, apply_linear
-from runtime.h3_triton_attention import triton_attention
 
 
 def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device,
@@ -123,14 +122,10 @@ class H3BlockRuntime:
                 return apply_linear(x, dispatch.fc2)
             raise KeyError(f"unknown H3 projection: {name}")
 
-        if attention_backend not in ("sdpa", "triton"):
-            raise ValueError("attention_backend must be 'sdpa' or 'triton'")
-
-        backend = attention_backend
+        if attention_backend != "sdpa":
+            raise ValueError("only the PyTorch SDPA attention backend is supported")
 
         def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-            if backend == "triton" and q.is_cuda:
-                return triton_attention(q, k, v)
             qh = q.permute(1, 0, 2).unsqueeze(0)
             kh = k.permute(1, 0, 2).unsqueeze(0)
             vh = v.permute(1, 0, 2).unsqueeze(0)
