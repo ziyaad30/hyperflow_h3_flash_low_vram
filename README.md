@@ -64,3 +64,6 @@ The Qwen capture requires the custom llama-cpp-python build exposing `llama_get_
 The architecture and generation components are now wired, but the complete local checkpoint path has **not yet been run end-to-end**. The first integrated run must confirm local GGUF tensor suffixes/dtypes, token-refiner projection inventory, VAE safetensors key coverage, SM75 INT8 GEMM behavior, host/GPU memory peaks, decoded frame/sample counts and output quality. No generation pass is claimed until that run succeeds.
 
 No ComfyUI, Diffusers or HyperFlow runtime imports are used in the production engine.
+
+
+For a single-call generation-and-save workflow, use `generate_h3_fl2va_to_file(output_path=..., prompt=..., num_frames=...)`. It streams MP4 frames and supports `on_mux_frame` progress plus the same `should_abort` callback used by generation.
