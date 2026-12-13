@@ -50,10 +50,10 @@ def rope_inputs(device):
 
 def reference(x, weight, cos, sin):
     norm = x * torch.rsqrt(x.square().mean(dim=-1, keepdim=True) + EPS) * weight
-    a, b = norm[..., :ROTARY_DIM // 2], norm[..., ROTARY_DIM // 2:ROTARY]
+    a, b = norm[..., :ROTARY_DIM // 2], norm[..., ROTARY_DIM // 2:ROTARY_DIM]
     rot = torch.cat((-b, a), dim=-1)
-    return torch.cat((norm[..., :ROTARY] * cos[:, None, :] +
-                      rot * sin[:, None, :], norm[..., ROTARY:]), dim=-1)
+    return torch.cat((norm[..., :ROTARY_DIM] * cos[:, None, :] +
+                      rot * sin[:, None, :], norm[..., ROTARY_DIM:]), dim=-1)
 
 def main():
     try:
