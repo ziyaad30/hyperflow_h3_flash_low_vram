@@ -2,10 +2,9 @@
 
 ## Assistant workflow rule — mandatory
 
-- **Never give the user command-line commands to run.** Do not ask them to open PowerShell, Command Prompt, a terminal, or type/paste commands.
-- Do not make command-line execution the user's next step. Handle repository edits, diagnostics, and code changes directly through the available GitHub/tools workflow wherever possible.
-- If a test genuinely requires execution on the user's machine and no direct tool can run it, explain the limitation briefly and ask for the diagnostic result only if the user independently chooses to run it. Never provide a command as the instruction.
-- This rule applies to every future stage, script, test, and handoff.
+- Do not ask the user to run terminal commands unless explicitly requested. When Git operations are requested, provide Windows CMD commands.
+- Handle repository inspection and edits directly through the available GitHub/tools workflow.
+- Only request local execution when an actual hardware validation is necessary; provide a focused test script and compact expected output.
 
 
 ## Goal
@@ -13,8 +12,8 @@ Build a standalone, low-VRAM implementation of the actual HyperFlow H3 Flash **F
 
 ## Workflow
 - Work one testable step at a time.
-- Put reproducible diagnostic scripts in `debug/`.
-- User pulls and runs each test locally; implementation decisions follow actual output.
+- Put any genuinely necessary, focused validation scripts in `test/`. Do not create or use a `debug/` directory.
+- Reuse existing results. Avoid repeated micro-benchmarks and broad test ladders; request only focused validation needed for an implementation change.
 - Update `NOTES.md` and `BETA.md` as discoveries and test results arrive.
 - Never claim a local test passed unless the user ran it and supplied the result.
 
@@ -1638,3 +1637,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - This is a code change, not yet a validated performance or correctness result. Focused Q4_K/Q6_K projection parity validation is required before a full generation comparison. Preserve the successful 4-step 512×288 output as the baseline; do not alter sampler or transformer math.
 
 - Added one focused validation script, `debug/105_tiled_triton_gemm_parity.py`, which checks representative Q4_K factorized-down and Q6_K dense projections against GGUF reference dequantization using the new 128-row path. It emits compact JSON and checks numerical parity; run it once before a full generation comparison. Commit: `cfdefc26f65f2364ee49e05c79cb72e4da4c331e`.
+
+
+### Krea runtime implementation — persistent block metadata (2026-12-13)
+
+- The complete `debug/` directory was removed from the Krea runtime branch. New focused validation belongs in `test/`; do not recreate `debug/` or add standalone tiling experiments.
+- Inspection found the GGUF reader and tensor map already live across the full denoising call. The missing lifecycle piece was that `H3BlockDispatch` metadata was rebuilt every time a transformer block ran, including on every denoising step.
+- The streaming runner now lazily creates and retains one metadata-only `H3BlockDispatch` per stored block for the lifetime of the runner. These dispatches hold references to mmap-backed GGUF tensors; they do not decode projection matrices or move weights to CUDA.
+- `H3BlockRuntime` now accepts the cached dispatch while still creating active-block auxiliary tensors on CUDA for execution and releasing the runtime after the block. No all-block CUDA weight cache was introduced.
+- Commits: `7be4626` (runtime accepts cached dispatch), `115c3f4` (runner caches dispatch metadata).
+- This removes repeated dispatch reconstruction across steps. It is an architectural improvement, not yet a measured speedup. Preserve the sampler and current good-quality output. Next inspect and improve active-block auxiliary host staging/lifetime and projection transfer within the full runtime; do not send the user another tiling test.
