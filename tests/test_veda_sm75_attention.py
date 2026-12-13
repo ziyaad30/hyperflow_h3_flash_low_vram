@@ -20,7 +20,9 @@ The first run downloads the pinned Veda .cu source and compiles it once.
 from __future__ import annotations
 
 import argparse
+import os
 import statistics
+import subprocess
 import sys
 import tempfile
 import urllib.request
