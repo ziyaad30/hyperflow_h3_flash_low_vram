@@ -1187,3 +1187,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Commits: `06c40eb`, `7237b13`. Quantization and model math are unchanged; hardware validation remains pending.
 
 - Hardware guard: native BF16 projection buffers are enabled only on SM80+; SM75/GTX 1650 keeps the known FP32 staging path for compatibility. Commit: `de1321d`.
+
+
+### Stage 137 — transformer block progress visibility
+- Added a block-start callback across `engine.pipeline` → `engine.generation` → test/Studio consumers. This exposes the current block before its expensive execution begins.
+- `test.py` reports `block_start` and then the existing completion `progress` event. Studio keeps completed count separate from the currently running global block.
+- This fixes the misleading idle display during a long block; it does not claim to accelerate transformer execution. No hardware benchmark was run for this UI/callback-only change.
