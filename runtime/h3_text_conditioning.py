@@ -89,11 +89,7 @@ class H3TextConditioner:
     ) -> H3TextConditioning:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
-        if keyframes:
-            if self.capture_vision_block24 is None:
-                raise RuntimeError(
-                    "keyframe FL2VA needs a Qwen3-VL vision block-24 capture callback"
-                )
+        if keyframes and self.capture_vision_block24 is not None:
             if len(keyframes) != len(keyframe_anchors):
                 raise ValueError("keyframes and keyframe_anchors must have matching lengths")
             captured = self.capture_vision_block24(prompt, keyframes, keyframe_anchors)
@@ -101,6 +97,8 @@ class H3TextConditioner:
                 raise TypeError("vision capture must return (hidden_states, token_tags)")
             hidden, tags = captured
         else:
+            # H3 keyframes use a separate LightVAE stream; Qwen conditioning
+            # remains text-only unless an explicit vision callback is supplied.
             hidden = self.capture_block24(prompt)
             if hidden.ndim == 3:
                 token_count = hidden.shape[1]
