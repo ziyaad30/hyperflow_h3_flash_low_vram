@@ -1096,3 +1096,18 @@ The actual GGUF contains 47 indexed block namespaces (0–46). Factorized projec
 ### Stage 84 — raw tensor inventory: AWAITING TEST
 
 `debug/84_raw_block_tensor_inventory.py` reports tensor counts/types for all 47 block namespaces and full tensor names/shapes/types for representative factor-bearing and factor-empty blocks (0, 1, 2, 3, 4, 10, 18, 19, 46). This resolves whether empty factor signatures mean identity/dropped blocks, alternate tensor naming, or a different block structure before building a generic loader.
+
+
+### Stage 84 — raw tensor inventory: PASS
+
+The inventory resolves the apparent empty signatures: all 47 block namespaces are populated. There are two primary layouts plus a hybrid:
+
+- Fused dense blocks (10 tensors): block 0 has Q6_K fused `attn.qkv_proj`, dense `attn.out_proj`, `mlp.fc1`, and `mlp.fc2`; block 3 has Q4_K attention/FC1 and Q6_K FC2; block 5 and blocks 21–44 share the 10-tensor layout; block 18 uses Q4_K attention/FC1 and Q6_K FC2; block 45 uses Q6_K attention/FC2.
+- Factorized blocks (18 tensors): blocks 1–2 and 4–17, 19–20, with variable ranks and mixed Q4_K/Q6_K factors.
+- Hybrid block 46 (11 tensors): fused Q6_K QKV, attention output and FC1, but factorized Q6_K FC2 (rank 3072).
+
+Every block contains AdaLN, Q/K norms, norm1 and norm2. The previous empty factor signatures meant fused weights, not dropped blocks. The generic loader must dispatch by tensor presence and handle fused, factorized, and hybrid projection layouts independently.
+
+### Stage 85 — fused block-0 integrated forward: AWAITING TEST
+
+`debug/85_block0_fused_integrated_forward.py` tests the full block-0 path with its real Q6_K fused QKV and dense output/MLP projections. It verifies decoded dense weight orientation before execution. This is the first integrated validation of the fused layout.
