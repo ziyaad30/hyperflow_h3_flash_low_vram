@@ -777,3 +777,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `runtime/h3_transformer_runtime.py`: loads real checkpoint BF16 norm/AdaLN tensors and binds checkpoint-driven QKV/output/MLP projections to the standalone transformer block. Uses noncausal SDPA and 3-axis RoPE. Quantized projections are streamed one at a time through the current reference dequantization loader.
 - Added Stage 94 `debug/94_real_gguf_transformer_block.py` to run block 10 using actual GGUF weights, six packed tokens and two distinct timestep pairs. Awaiting user execution.
 - Stage 94 will validate one real-weight block only. Full 47-block execution, packed text/video/audio preparation, token refiner, output heads, sampler, Qwen3-VL, VAEs and end-to-end FL2VA generation remain outstanding.
+
+
+## Stage 94 PASS / Stage 95 Triton projection backend
+
+- Stage 94 passed on the actual GGUF block 10: factorized Q/K/V/output/FC1/FC2, ranks 512/256/512/512/512/512, 6 tokens, finite [6,5376], 0.654 s, 70.64 MiB peak VRAM.
+- Added standalone Q4_K/Q6_K fused decode+linear Triton kernels and routed CUDA dense/factorized checkpoint projections through them. CPU and unsupported quant types retain the reference fallback.
+- Stage 95 validates all six real block-10 projections against reference GGUF dequantization. Awaiting result. Then Stage 96 will rerun the complete real block forward with Triton enabled.
+- Full 47-block stack and end-to-end FL2VA generation remain outstanding.
