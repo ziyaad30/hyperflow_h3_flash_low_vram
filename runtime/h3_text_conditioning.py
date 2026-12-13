@@ -1,11 +1,18 @@
 """Qwen3-VL-4B block-24 to MiniMax-H3 5120D conditioning projection."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
 from safetensors.torch import load_file
+
+
+@dataclass(frozen=True)
+class H3TextConditioning:
+    embeddings: torch.Tensor
+    token_tags: torch.Tensor
 
 
 class H3ClipProjection:
@@ -60,19 +67,61 @@ class H3ClipProjection:
 
 
 class H3TextConditioner:
-    """Connect an existing block-24 capture function to the H3 ClipProj."""
+    """Adapt text-only or Qwen3-VL image+text block-24 capture to H3 conditioning."""
 
     def __init__(
         self,
         capture_block24: Callable[[str], torch.Tensor],
         projection: H3ClipProjection,
+        capture_vision_block24: Callable[[str, Sequence[object]], tuple[torch.Tensor, torch.Tensor]] | None = None,
     ):
         self.capture_block24 = capture_block24
+        self.capture_vision_block24 = capture_vision_block24
         self.projection = projection
 
     @torch.no_grad()
-    def __call__(self, prompt: str) -> torch.Tensor:
+    def encode(
+        self,
+        prompt: str,
+        *,
+        keyframes: Sequence[object] = (),
+    ) -> H3TextConditioning:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
-        hidden = self.capture_block24(prompt)
-        return self.projection(hidden)
+        if keyframes:
+            if self.capture_vision_block24 is None:
+                raise RuntimeError(
+                    "keyframe FL2VA needs a Qwen3-VL vision block-24 capture callback"
+                )
+            captured = self.capture_vision_block24(prompt, keyframes)
+            if not isinstance(captured, tuple) or len(captured) != 2:
+                raise TypeError("vision capture must return (hidden_states, token_tags)")
+            hidden, tags = captured
+        else:
+            hidden = self.capture_block24(prompt)
+            if hidden.ndim == 3:
+                token_count = hidden.shape[1]
+            elif hidden.ndim == 2:
+                token_count = hidden.shape[0]
+            else:
+                raise ValueError("Qwen block-24 capture returned an invalid rank")
+            tags = torch.ones(token_count, dtype=torch.long)
+
+        if hidden.ndim == 3:
+            if hidden.shape[0] != 1:
+                raise ValueError("Qwen block-24 hidden states must have batch size one")
+            token_count = hidden.shape[1]
+        elif hidden.ndim == 2:
+            token_count = hidden.shape[0]
+        else:
+            raise ValueError("Qwen block-24 hidden states must be rank two or three")
+        tags = torch.as_tensor(tags, dtype=torch.long).flatten()
+        if tags.shape != (token_count,):
+            raise ValueError("Qwen vision/text token tags do not match captured token count")
+        if bool(((tags < 0) | (tags > 1)).any()):
+            raise ValueError("Qwen conditioning tags must be 0=video or 1=text")
+        return H3TextConditioning(self.projection(hidden), tags)
+
+    @torch.no_grad()
+    def __call__(self, prompt: str) -> torch.Tensor:
+        return self.encode(prompt).embeddings
