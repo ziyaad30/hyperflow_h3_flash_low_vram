@@ -1315,3 +1315,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - SDPA vs Triton complete-block comparison: max absolute error 0.125; RMSE 0.00049246. Peak allocations: SDPA 142.23 MiB, Triton 147.48 MiB.
 - This is encouraging but not a parity sign-off: Stage 100 did not report output RMS/normalized RMSE, and Triton used about 5.25 MiB more peak allocation. Keep SDPA as default pending long-sequence parity.
 - Stage 101 adds a 4096-token real block-10 comparison and reports reference RMS plus normalized RMSE.
+
+
+## Stage 101 PASS — integrated Triton attention numerical parity
+
+- Real GGUF block 10 at 4,096 tokens completed with finite FP32 output using the integrated Triton BQ4/BK16 online-softmax backend.
+- SDPA comparison: max absolute error 0.2265625; RMSE 0.0008484125; reference RMS 666.3441; normalized RMSE 1.27323e-6. This is strong full-block numerical agreement at the tested sequence length.
+- Peak allocated VRAM: SDPA 2,059.41 MiB; Triton 2,143.41 MiB (Triton +84.00 MiB). Correctness is validated, but Triton has no memory advantage in this test. Keep SDPA as the default/reference; Triton remains selectable.
+- Stage 102 adds a streamed 47-block real-GGUF pass using Triton attention at 128 tokens. It validates that the integrated backend survives the entire stored block sequence with one block runtime resident at a time; it remains synthetic-input component validation, not full FL2VA generation.
