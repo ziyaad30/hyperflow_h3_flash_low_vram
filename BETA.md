@@ -533,3 +533,6 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Added `debug/75_block10_adaln_projection.py` to load the actual block-10 BF16 AdaLN projection and validate FP32 SiLU, BF16 linear projection, six modulation groups, three-modality row order and timestep/modality indexing against the HyperFlow reference.
 - Synthetic two-pair input only; no CUDA/model-wide load/disk writes. Awaiting local result.
+
+
+- Stage 75 harness correction: the first run showed GGUFReader exposes BF16 payloads as `uint8` bytes. The loader now checks byte length and reinterprets little-endian uint16 words as BF16. The original run did not validate model math; rerun the corrected script.
