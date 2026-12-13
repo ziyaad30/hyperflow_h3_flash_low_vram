@@ -107,7 +107,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
         )
         complete = (step - 1) * 47 + stored + 1
         total = config["steps"] * 47
-        _set_state(progress=complete, total=total, step=step,
+        _set_state(progress=complete, total=total, step=step, active_block=None,
                    block_seconds=average_block_seconds,
                    message=f"Transformer blocks · {complete}/{total} · step {step}/{config['steps']}")
 
