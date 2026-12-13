@@ -55,6 +55,8 @@ def _apply_3axis_rope(x: torch.Tensor, cos: torch.Tensor,
     rotary = cos.shape[-1]
     if rotary != 96 or sin.shape != cos.shape or x.shape[0] != cos.shape[0]:
         raise ValueError("H3 RoPE expects [tokens,96] cosine/sine tables")
+    cos = cos.to(dtype=x.dtype)
+    sin = sin.to(dtype=x.dtype)
     first, second = x[..., :rotary // 2], x[..., rotary // 2:rotary]
     rotated = torch.cat((-second, first), dim=-1)
     return torch.cat((
