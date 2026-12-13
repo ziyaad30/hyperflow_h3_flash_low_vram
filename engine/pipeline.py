@@ -98,6 +98,7 @@ def generate_h3_fl2va(
     reader = GGUFReader(str(settings.TRANSFORMER_GGUF), mode="r")
     tensor_map = {str(t.name): t for t in reader.tensors}
     top_weights = load_h3_top_level_weights(tensor_map, device=device)
+    geometry = prepared.geometry
     denoised = denoise_h3_fl2va(
         video_patches=prepared.latents.video_patches,
         audio_rows=prepared.latents.audio_rows,
@@ -118,6 +119,7 @@ def generate_h3_fl2va(
         generator=generator,
         on_step=on_denoise_step,
     )
+    audio_latents = denoised.audio_latents
     del top_weights, tensor_map, reader, text_condition, prepared
     _release_cuda()
 
@@ -132,12 +134,13 @@ def generate_h3_fl2va(
     _release_cuda()
 
     audio_decoder = H3AudioVAEDecoder(settings.AUDIO_VAE, device=device)
-    audio = audio_decoder.decode(denoised.audio_latents)
+    audio = audio_decoder.decode(audio_latents)
+    del audio_latents
     del audio_decoder
     _release_cuda()
 
     return H3GenerationResult(
-        geometry=prepared.geometry,
+        geometry=geometry,
         video=video,
         audio=audio,
         sample_rate=32000,
