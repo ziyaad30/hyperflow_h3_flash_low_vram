@@ -19,6 +19,9 @@ WIDTH = 512
 HEIGHT = 288
 STEPS = 1
 SEED = 1234
+# User-adjustable host RAM working-set trim cadence (in completed blocks).
+# Try 4, 7, 10, or 14 and compare the trim reports; must be >= 1.
+TRIM_BLOCK_INTERVAL = 7
 # The official model grids are 4/6/8-step only. This explicit two-point
 # schedule makes a deliberate one-interval smoke test without inventing
 # a canonical one-step preset.
@@ -31,6 +34,12 @@ def report(event: str, **values) -> None:
 
 
 def main() -> int:
+    if isinstance(TRIM_BLOCK_INTERVAL, bool) or not isinstance(TRIM_BLOCK_INTERVAL, int) or TRIM_BLOCK_INTERVAL < 1:
+        raise ValueError("TRIM_BLOCK_INTERVAL must be a positive integer")
+    # The pipeline reads this setting when it creates the streaming runner.
+    settings.WORKING_SET_TRIM_BLOCK_INTERVAL = TRIM_BLOCK_INTERVAL
+    report("config", trim_block_interval=TRIM_BLOCK_INTERVAL)
+
     started = time.perf_counter()
 
     def on_stage(stage: str) -> None:
