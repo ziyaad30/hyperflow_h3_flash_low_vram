@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 43 — full Q4_K factorised Q-projection down matrix at 16,384 tokens (awaiting test)**
+**Stage 91 — reusable checkpoint-driven block dispatcher (awaiting local validation)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
