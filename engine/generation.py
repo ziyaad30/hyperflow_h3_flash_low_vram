@@ -101,6 +101,8 @@ def denoise_h3_fl2va(
     ).flatten()
     if raw_grid.numel() < 2:
         raise ValueError("custom sigma_sequence must contain at least two values")
+    if bool((raw_grid[1:] > raw_grid[:-1]).any()):
+        raise ValueError("sigma_sequence must be non-increasing")
     video_sigmas = shift_sigmas(raw_grid, VIDEO_SHIFT)
     audio_sigmas = shift_sigmas(raw_grid, AUDIO_SHIFT)
     video_times = 1.0 - video_sigmas
