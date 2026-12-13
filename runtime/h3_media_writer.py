@@ -69,18 +69,25 @@ def write_h3_mp4(
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
             "-shortest", "-movflags", "+faststart", str(output),
         ]
-        process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-        )
-        assert process.stdin is not None
-        for frame in frames_rgb:
-            process.stdin.write(frame.tobytes())
-        process.stdin.close()
-        stderr = process.stderr.read() if process.stderr is not None else b""
-        code = process.wait()
-        if code != 0:
-            message = stderr.decode("utf-8", errors="replace")[-500:]
-            raise RuntimeError(f"ffmpeg mux failed ({code}): {message}")
+        with tempfile.TemporaryFile() as stderr_file:
+            process = subprocess.Popen(
+                command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=stderr_file
+            )
+            try:
+                assert process.stdin is not None
+                for frame in frames_rgb:
+                    process.stdin.write(frame.tobytes())
+                process.stdin.close()
+                code = process.wait()
+            except Exception:
+                process.kill()
+                process.wait()
+                raise
+            if code != 0:
+                stderr_file.seek(max(0, stderr_file.tell() - 500))
+                message = stderr_file.read().decode("utf-8", errors="replace")
+                output.unlink(missing_ok=True)
+                raise RuntimeError(f"ffmpeg mux failed ({code}): {message}")
         return output
     finally:
         if temp_wav is not None:
