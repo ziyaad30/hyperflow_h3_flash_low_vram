@@ -1051,3 +1051,10 @@ These rules are instructions to the assistant working on this repository. They a
 The first integrated run exposed an AdaLN reshape bug: the projection emits `3 modalities × 6 modulation groups × 5,376 hidden = 96,768` values, not `6 × 5,376`. Stage 75 had already established the correct layout `[timestep, modality, group, hidden]` and row ordering `timestep_index * 3 + modality_tag`. Corrected Stage 77 now reshapes `[1,3,6,5376]`, permutes to `[6,1,3,5376]`, then flattens timestep/modality rows. The failed run did not validate the integrated block; rerun the corrected script before proceeding.
 
 Stage 77 rerun exposed a second AdaLN issue: the BF16 activation was passed to FP32 copies of BF16 checkpoint weights. Corrected the projection to use BF16 activation, weight and bias, preserving the Stage 75 reference projection dtype. Awaiting rerun; no integrated-forward pass is claimed.
+
+
+### Stage 77 — integrated block-10 forward: PASS
+
+The corrected real-weight block-10 forward passed on the GTX 1650 at 128 tokens. AdaLN, norm1, factorised Q/K/V, Q/K RMSNorm, 3-axis RoPE, noncausal attention, factorised attention output, attention residual, norm2, factorised SwiGLU MLP and MLP residual all executed. Output `[128,5376]` finite; 0.0932 s; peak allocated VRAM 256.72 MiB. The AdaLN projection uses BF16 operands, and this exact execution completed successfully on the user's SM75 GPU. This confirms the current PyTorch path works here; it does not imply native BF16 tensor-core acceleration.
+
+Stage 78 now scales the same integrated forward to 256 tokens to check attention/MLP growth and memory.
