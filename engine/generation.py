@@ -71,6 +71,7 @@ def denoise_h3_fl2va(
     video_channels: int = 24,
     audio_latent_channels: int = 32,
     on_step: Callable[[int, int], None] | None = None,
+    should_abort: Callable[[], bool] | None = None,
 ) -> H3DenoiseResult:
     """Run the real packed FL2VA transformer and separate video/audio schedules.
 
@@ -113,7 +114,14 @@ def denoise_h3_fl2va(
     stored = tuple(int(i) for i in stored_block_indices)
     dropped = tuple(int(i) for i in dropped_blocks)
 
+    def guarded_block_runner(stored_index: int, logical_index: int, block_inputs):
+        if should_abort is not None and should_abort():
+            raise InterruptedError("H3 FL2VA generation cancelled")
+        return runner(stored_index, logical_index, block_inputs)
+
     for step in range(len(raw_grid) - 1):
+        if should_abort is not None and should_abort():
+            raise InterruptedError("H3 FL2VA generation cancelled")
         t, r, row_indices = build_row_time_pairs(
             video_indices=layout.video_indices,
             audio_indices=layout.audio_indices,
@@ -135,7 +143,7 @@ def denoise_h3_fl2va(
             time_weights=time_weights,
             input_weights=input_weights,
             output_weights=output_weights,
-            block_runner=runner,
+            block_runner=guarded_block_runner,
             text_refiner=text_refiner,
             stored_block_indices=stored,
             dropped_blocks=dropped,
