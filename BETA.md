@@ -805,3 +805,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Stage 97 passed: all 47 actual GGUF block indices 0–46 construct successfully. Layout counts are 29 fused/dense/dense/dense, 16 fully factorized, one factorized/factorized/factorized/dense, and one fused/dense/dense/factorized.
 - Added Stage 98 to run complete real-weight Triton block forwards for blocks 0, 2 and 46, covering all layout families. Awaiting local execution.
 - Contiguous GGUF indices do not establish the original 50-layer logical dropped-block mapping. Full transformer-stack execution remains gated on that mapping and a memory-bounded block streaming design.
+
+## Stage 98 PASS / Stage 99 streamed checkpoint stack
+
+- Stage 98 passed real GGUF block forwards through Triton for block 0 (fused/dense), block 2 (factorized with dense FC2), and block 46 (fused QKV with factorized FC2). All outputs [6,5376] were finite. Peak VRAM: 135.22, 75.37 and 135.22 MiB respectively; combined elapsed 3.063 s.
+- Together with Stage 96, all four observed projection layout families have now passed complete real-weight block forward tests.
+- Added Stage 99 to execute the 47 compressed checkpoint blocks in order while loading and releasing one CUDA block runtime at a time. This tests sequential execution and memory-bounded block streaming, not yet original 50-layer mapping or actual multimodal FL2VA inputs. Awaiting execution.
