@@ -27,6 +27,7 @@ class ProjectionSpec:
     down_shape: tuple[int, ...] | None = None
     up_shape: tuple[int, ...] | None = None
     rank: int | None = None
+    factors: tuple["ProjectionSpec", ...] = ()
 
 @dataclass(frozen=True)
 class BlockSpec:
@@ -58,9 +59,7 @@ def _projection(tensors: Mapping[str, object], prefix: str, logical: str,
         for part in ("q", "k", "v"):
             parts.append(_factor(tensors, prefix + f"attn.{part}_proj", part))
         return ProjectionSpec("qkv", "factorized", "+".join(p.quant for p in parts),
-                              down_shape=tuple(p.rank or 0 for p in parts),
-                              up_shape=tuple(p.rank or 0 for p in parts),
-                              rank=None)
+                              rank=None, factors=tuple(parts))
     return _factor(tensors, prefix + logical, logical)
 
 def _factor(tensors: Mapping[str, object], base: str, label: str) -> ProjectionSpec:
