@@ -15,8 +15,32 @@ from runtime.h3_transformer_runtime import _apply_3axis_rope, _aux_tensor, build
 from management import settings
 
 
+_SUMMARY = {"status": "RUNNING", "device": None, "tests": [],
+            "peak_allocated_mib": 0.0, "peak_reserved_mib": 0.0,
+            "minimum_free_mib": None}
+
+
 def emit(event: str, **values) -> None:
-    print(json.dumps({"event": event, **values}, separators=(",", ":")), flush=True)
+    memory = values.get("memory") or values.get("final_memory")
+    if memory:
+        _SUMMARY["peak_allocated_mib"] = max(
+            _SUMMARY["peak_allocated_mib"], memory.get("allocated_mib", 0.0))
+        _SUMMARY["peak_reserved_mib"] = max(
+            _SUMMARY["peak_reserved_mib"], memory.get("reserved_mib", 0.0))
+        free = memory.get("free_mib")
+        if free is not None:
+            current = _SUMMARY["minimum_free_mib"]
+            _SUMMARY["minimum_free_mib"] = free if current is None else min(current, free)
+    if event == "start":
+        _SUMMARY["device"] = values.get("device")
+    elif event == "batch_result":
+        _SUMMARY["tests"].append({
+            "batch_size": values["batch_size"],
+            "blocks": values["completed"],
+            "expected": values["expected"],
+            "status": values["status"],
+            "error": values["error"],
+        })
 
 
 def cuda_memory() -> dict:
@@ -177,7 +201,7 @@ def run(args) -> None:
                      blocks=f"{start}-{stop - 1}", load_seconds=round(load_seconds, 3),
                      memory=cuda_memory())
             except torch.cuda.OutOfMemoryError as exc:
-                failed = f"CUDA OOM while loading/executing batch {start}-{stop - 1}: {exc}"
+                failed = f"CUDA OOM at batch {start}-{stop - 1}"
                 emit("batch_oom", batch_size=batch_size, blocks=f"{start}-{stop - 1}",
                      memory=cuda_memory())
                 break
@@ -197,7 +221,16 @@ def run(args) -> None:
     del block_inputs, hidden_seed, temb, indices, cos, sin, tensors, reader
     gc.collect()
     torch.cuda.empty_cache()
-    emit("finish", memory=cuda_memory())
+    statuses = [item["status"] for item in _SUMMARY["tests"]]
+    _SUMMARY["status"] = "PASS" if statuses and all(x == "PASS" for x in statuses) else (
+        "OOM" if "OOM" in statuses else "INCOMPLETE")
+    _SUMMARY["memory"] = {
+        "peak_allocated_mib": round(_SUMMARY["peak_allocated_mib"], 1),
+        "peak_reserved_mib": round(_SUMMARY["peak_reserved_mib"], 1),
+        "minimum_free_mib": round(_SUMMARY["minimum_free_mib"], 1)
+            if _SUMMARY["minimum_free_mib"] is not None else None,
+    }
+    print(json.dumps(_SUMMARY, separators=(",", ":")), flush=True)
 
 
 def parse_args():
@@ -216,4 +249,12 @@ def parse_args():
 
 
 if __name__ == "__main__":
-    run(parse_args())
+    try:
+        run(parse_args())
+    except Exception as exc:
+        print(json.dumps({
+            "status": "ERROR",
+            "error": type(exc).__name__,
+            "message": str(exc).splitlines()[0][:180],
+        }, separators=(",", ":")), flush=True)
+        raise SystemExit(1)
