@@ -65,7 +65,8 @@ def triton_linear(x:torch.Tensor, ref, rows:int, cols:int)->torch.Tensor:
     block_bytes={"Q4_K":144,"Q6_K":210}.get(qname)
     if block_bytes is None: raise TypeError("Triton linear supports Q4_K/Q6_K only")
     if cols%256: raise ValueError("Triton quant input width must be divisible by 256")
-    m=x.reshape(-1,cols).contiguous()
+    # SM75 lacks native BF16 PTX support; run this kernel boundary in FP32.
+    m=x.reshape(-1,cols).to(torch.float32).contiguous()
     raw_np=np.ascontiguousarray(np.asarray(ref.tensor.data,dtype=np.uint8).reshape(rows,-1))
     expected=rows*(cols//256)*block_bytes
     if raw_np.nbytes!=expected: raise ValueError(f"packed tensor size mismatch: {ref.name}")
