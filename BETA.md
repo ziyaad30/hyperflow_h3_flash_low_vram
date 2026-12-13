@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 93 — synthetic MiniMax-H3 HyperFlow FL2VA transformer stack contract (awaiting local validation)**
+**Stage 94 — real GGUF single-block transformer runtime (awaiting local validation)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -768,3 +768,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Updated RoPE callback to accept explicit cosine/sine inputs.
 - Stage 93 tests a three-position stack with two retained block positions and one identity position. Awaiting user execution.
 - These are synthetic component checks. Actual GGUF tensor loading, full 47-block execution, multimodal input/output heads, conditioning, sampler, VAEs and end-to-end FL2VA generation remain ahead.
+
+
+## Stage 93 PASS; Stage 94 real-checkpoint integration
+
+- Stage 93 synthetic transformer stack passed on CUDA: 3 logical positions, 2 retained block positions, dropped identity index 1, 4 tokens, finite [4,5376] output.
+- Reference inspection corrected AdaLN indexing: project distinct timestep embeddings, reshape the 18-way output to [timestep × 3 modalities, 6, hidden], then select packed token rows with `timestep_indices * 3 + token_tags`. The activation/projection dtype order now matches upstream.
+- Added `runtime/h3_transformer_runtime.py`: loads real checkpoint BF16 norm/AdaLN tensors and binds checkpoint-driven QKV/output/MLP projections to the standalone transformer block. Uses noncausal SDPA and 3-axis RoPE. Quantized projections are streamed one at a time through the current reference dequantization loader.
+- Added Stage 94 `debug/94_real_gguf_transformer_block.py` to run block 10 using actual GGUF weights, six packed tokens and two distinct timestep pairs. Awaiting user execution.
+- Stage 94 will validate one real-weight block only. Full 47-block execution, packed text/video/audio preparation, token refiner, output heads, sampler, Qwen3-VL, VAEs and end-to-end FL2VA generation remain outstanding.
