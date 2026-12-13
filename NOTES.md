@@ -1375,3 +1375,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added the shared timestep-conditioned final RMSNorm and both packed-sequence output heads (5376 → 96 video, 5376 → 32 audio).
 - Weight tensors are explicit inputs; this module does not assume GGUF tensor names or silently decode weights. The final heads run across packed rows, with modality selection handled by Stage 107.
 - Still outstanding: standalone token-refiner block execution, exact GGUF tensor-name mapping for top-level modules, retained-block logical mapping, Euler updates, and VAE integration. No generation pass claimed.
+
+
+## Stage 109 — standalone text token refiner
+
+- Added `engine/token_refiner.py` implementing the two pre-norm text-refiner layers: full non-causal self-attention without RoPE/AdaLN, Q/K RMSNorm, SwiGLU feed-forward, residuals, and final RMSNorm.
+- Projection execution and attention are injected so the refiner can reuse the standalone quantized GGUF/Triton backend without importing Diffusers.
+- Enforces the architecture's two refiner layers and H3 dimensions. Exact GGUF tensor binding for these layers remains pending the top-level tensor inventory.
