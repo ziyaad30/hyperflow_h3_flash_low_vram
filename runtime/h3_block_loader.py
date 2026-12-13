@@ -121,6 +121,9 @@ class H3BlockDispatch:
                  mlp_inner: int = 14336):
         p = f"blocks.{block_index}."
         self.block_index = block_index
+        # Decoded host copies of small per-block auxiliaries are retained for
+        # the runner lifetime. Projection matrices remain mmap-backed refs.
+        self.host_auxiliary: dict[str, torch.Tensor] = {}
         self.shared = {
             key: _ref(tensors, p + suffix)
             for key, suffix in {
