@@ -1382,3 +1382,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `engine/token_refiner.py` implementing the two pre-norm text-refiner layers: full non-causal self-attention without RoPE/AdaLN, Q/K RMSNorm, SwiGLU feed-forward, residuals, and final RMSNorm.
 - Projection execution and attention are injected so the refiner can reuse the standalone quantized GGUF/Triton backend without importing Diffusers.
 - Enforces the architecture's two refiner layers and H3 dimensions. Exact GGUF tensor binding for these layers remains pending the top-level tensor inventory.
+
+
+## Stage 110 — two-schedule Euler sampler
+
+- Added `engine/sampler.py` with the MiniMax-H3 data-ward velocity Euler update and the equivalent x_t/x0 blend form, plus optional stochastic re-noising.
+- Video and audio receive independent sigma pairs, timesteps and random generators. Only generated rows are updated; leading video conditioning and audio reference rows remain unchanged.
+- Update arithmetic follows the upstream MiniMax-H3 scheduler semantics, including float32 computation for fp16/bf16 samples. The update form and stochastic mode are explicit rather than guessed from an uninspected scheduler config.
+- The sampler is not yet wired into a full model execution loop or VAE decode.
