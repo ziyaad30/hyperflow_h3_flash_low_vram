@@ -342,3 +342,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 52 — complete factorised Q/K/V composition: AWAITING TEST
 
 - Added `debug/52_q4k_factorised_qkv_composition_16384_tokens.py` to execute all three down+up paths from a shared input, reusing intermediate scratch and retaining Q/K/V outputs. Each output is checked against its sequential PyTorch reference. Five warmed repeats; `2e-4` tolerance.
+
+
+### Stage 52 — complete factorised Q/K/V composition: PASS
+
+- All three projections passed in one run at 16,384 tokens. Q max error `2.4795532e-5`, K `2.4795532e-5`, V `2.9563904e-5`; all within `2e-4`.
+- Combined median time `6.675618 s`; peak VRAM `2520.61 MiB`. Each path matches its sequential PyTorch reference.
+
+### Stage 53 — packed factorised QKV output: AWAITING TEST
+
+- Added `debug/53_q4k_factorised_packed_qkv_16384_tokens.py` to write Q, K and V directly into one contiguous `[16384,21504]` output tensor, checking each slice against the independent PyTorch reference.
