@@ -811,3 +811,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Stage 98 passed real GGUF block forwards through Triton for block 0 (fused/dense), block 2 (factorized with dense FC2), and block 46 (fused QKV with factorized FC2). All outputs [6,5376] were finite. Peak VRAM: 135.22, 75.37 and 135.22 MiB respectively; combined elapsed 3.063 s.
 - Together with Stage 96, all four observed projection layout families have now passed complete real-weight block forward tests.
 - Added Stage 99 to execute the 47 compressed checkpoint blocks in order while loading and releasing one CUDA block runtime at a time. This tests sequential execution and memory-bounded block streaming, not yet original 50-layer mapping or actual multimodal FL2VA inputs. Awaiting execution.
+
+## Stage 99 PASS / Stage 100 mapping
+
+- All 47 real GGUF checkpoint blocks executed sequentially and successfully on CUDA. Output [6,5376], finite; elapsed 22.281 s; peak allocation 135.22 MiB.
+- This confirms compressed-block sequential execution with one CUDA block resident at a time, using synthetic six-token input only.
+- Stage 100 addresses the unresolved mapping between the upstream 50 logical layers and the 47 stored checkpoint blocks. No identity-layer positions are assumed until source/checkpoint evidence establishes them.
