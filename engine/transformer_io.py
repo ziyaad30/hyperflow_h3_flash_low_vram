@@ -68,6 +68,11 @@ def project_modality_inputs(
         text = refine_text(text)
         if text.shape != (text_condition.shape[0], 5376):
             raise ValueError("text refiner must preserve [text_rows,5376]")
+    # H3's text projection/refiner defines the packed-stream dtype (BF16 in
+    # the released mixed-precision checkpoint); video/audio patch projections
+    # are FP32 and are explicitly cast before scatter.
+    video = video.to(dtype=text.dtype)
+    audio = audio.to(dtype=text.dtype)
     return video, audio, text
 
 
