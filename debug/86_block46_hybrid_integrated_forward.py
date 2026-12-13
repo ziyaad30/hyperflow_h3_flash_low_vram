@@ -79,7 +79,7 @@ def main():
         f1_w=dense(ts,"blocks.46.mlp.fc1.weight",2*INNER,HIDDEN,"Q6_K")
         packed=F.linear(n,f1_w); del f1_w
         value,gate=packed.chunk(2,dim=-1); del packed
-        fc2_down=dense(ts,"blocks.46.mlp.fc2.down.weight",3072,HIDDEN,"Q6_K")
+        fc2_down=dense(ts,"blocks.46.mlp.fc2.down.weight",3072,INNER,"Q6_K")
         fc2_up=dense(ts,"blocks.46.mlp.fc2.up.weight",HIDDEN,3072,"Q6_K")
         rank=F.linear(F.silu(gate)*value,fc2_down); del fc2_down,value,gate
         ff=F.linear(rank,fc2_up); del fc2_up,rank
