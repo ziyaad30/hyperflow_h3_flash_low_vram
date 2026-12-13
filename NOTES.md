@@ -922,3 +922,9 @@ These rules are instructions to the assistant working on this repository. They a
 
 - The first configuration (`BLOCK_Q=16`, `BLOCK_K=64`, 8 warps) did not launch: Triton requested 73,728 bytes shared memory, above the GTX 1650 SM75 limit of 65,536 bytes. This is a launch-resource failure, not an attention-correctness failure.
 - Do not repeat this configuration. Stage 65 reduces the query tile to 8, K/V tile to 32, uses 4 warps and one pipeline stage, and starts at 256 tokens with three timing repeats to minimize test time.
+
+
+### Stage 65 — query-tiled attention compile failure
+
+- The reduced tile configuration still failed during Triton compilation at the `tl.dot` operation on GTX 1650 / SM75. The compact error excerpt does not expose the full compiler diagnostic, so the exact lowering constraint is not assumed.
+- Avoid the dot-based path for now. Stage 66 replaces both dot operations with explicit FP32 reductions, reduces tiles to 4 queries x 16 keys, and keeps the test at 256 tokens with three timing repeats. This isolates correctness and compilation without another large resource request.
