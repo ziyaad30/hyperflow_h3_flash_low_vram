@@ -119,7 +119,17 @@ def main() -> int:
     def on_step(step: int, total: int) -> None:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
 
+    block_started_at: dict[tuple[int, int], float] = {}
+
+    def on_transformer_block_start(step: int, stored: int, logical: int) -> None:
+        block_started_at[(step, stored)] = time.perf_counter()
+
     def on_transformer_block(step: int, stored: int, logical: int) -> None:
+        # Measure this exact block invocation; no external log file is needed.
+        block_start = block_started_at.pop((step, stored), None)
+        block_elapsed_s = (
+            None if block_start is None else round(time.perf_counter() - block_start, 3)
+        )
         # One continuous counter across every step and every stored block.
         total_blocks = STEPS * 47
         completed_blocks = (step - 1) * 47 + stored + 1
@@ -132,6 +142,7 @@ def main() -> int:
             step=step,
             block=stored + 1,
             logical=logical,
+            block_elapsed_s=block_elapsed_s,
             elapsed_s=round(time.perf_counter() - started, 1),
         )
 
@@ -153,6 +164,7 @@ def main() -> int:
             on_stage=on_stage,
             on_denoise_step=on_step,
             on_transformer_block=on_transformer_block,
+            on_transformer_block_start=on_transformer_block_start,
             on_mux_frame=on_mux_frame,
         )
         report(
