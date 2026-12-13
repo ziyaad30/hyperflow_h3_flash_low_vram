@@ -909,3 +909,10 @@ These rules are instructions to the assistant working on this repository. They a
 
 - GTX 1650 / SM75, 8,192 tokens, 56 heads x 128 dimensions, K/V tile 64. Online-softmax attention matched PyTorch SDPA: max absolute error `5.51343e-7`, RMSE `3.13881e-8`; median kernel time `18.322 s`.
 - Accuracy remains stable. Runtime is about 4.77x Stage 61 for 2x tokens, consistent with the quadratic sequence-length cost of full attention. Next test 16,384 tokens, matching the largest sequence already used in the Q/K/V projection tests.
+
+
+### Stage 63 — 16,384-token online-softmax attention: PASS, performance limitation identified
+
+- GTX 1650 / SM75, 16,384 tokens, 56 heads x 128 dimensions, K/V tile 64. Matched PyTorch SDPA: max absolute error `5.21541e-7`, RMSE `3.08422e-8`; median kernel time `80.019 s`.
+- Correctness is excellent, but this implementation is not suitable as the final attention kernel. It launches one program per query row and head, and each program rereads the full K/V sequence. This causes substantial redundant K/V traffic. Do not extend the current one-query-per-program benchmark to larger sequences.
+- Next: implement a query-tiled FlashAttention-style kernel that processes multiple query rows per program and reuses each loaded K/V tile across those rows. Validate correctness and speed at a moderate sequence length before scaling further. Stage 63 confirms correctness at 16,384 tokens; it does not establish acceptable generation performance.
