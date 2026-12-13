@@ -554,3 +554,10 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 77 — AWAITING TEST
 
 - Added `debug/77_block10_integrated_forward.py` for the integrated actual-weight block-10 forward: AdaLN, factorised QKV, QK RMSNorm, 3-axis partial RoPE, noncausal attention, output projection, SwiGLU and gated residuals at 128 tokens.
+
+
+### Stage 77 — integrated block-10 forward: awaiting rerun
+
+Initial execution failed before model math because AdaLN output `[1,96768]` was incorrectly reshaped as `[1,6,5376]`. The real layout is `[timestep,3 modalities,6 modulation groups,5376 hidden]`; Stage 75 validated this ordering and row IDs (`timestep_index * 3 + modality_tag`). Corrected `debug/77_block10_integrated_forward.py` now applies that layout. No integrated-forward pass is claimed until rerun succeeds.
+
+- 2026-12-13: Stage 77 initial attempt failed on the incorrect AdaLN reshape; correction pushed for rerun.
