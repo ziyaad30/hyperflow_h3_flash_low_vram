@@ -1,16 +1,16 @@
 """GPU smoke/throughput test for the H3 Optimizations native sparse kernel.
 
 This is an isolated backend test, not a production integration. It validates:
-1. the shipped native INT8 library loads on the local GPU (including SM75);
-2. a 100% sparse route is bit-identical to the native dense INT8 path;
-3. a 25% route executes and reports its measured latency.
+1. the native INT8 library loads on the local GPU (including SM75);
+2. a 100% sparse route matches the native dense INT8 path;
+3. a 25% route executes and reports measured latency.
 
-The synthetic sequence uses H3's 56 heads x 128 head dimension. It deliberately
-does not claim model-quality validation: the 25% route is a kernel throughput
-probe, not a calibrated H3 video-token route.
+The synthetic sequence uses H3's 56 heads x 128 head dimension. The 25% route
+is a kernel throughput probe, not a calibrated H3 video-token route.
 """
 from __future__ import annotations
 
+import importlib
 import statistics
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ from pathlib import Path
 import torch
 
 
-def _add_reference_pack() -> Path:
+def _load_native_backend():
     repo_root = Path(__file__).resolve().parents[1]
     candidates = (
         repo_root.parent / "custom_nodes" / "H3-Optimizations",
@@ -26,12 +26,22 @@ def _add_reference_pack() -> Path:
         repo_root / "H3-Optimizations",
     )
     for candidate in candidates:
-        if (candidate / "h3_optimizations" / "native" / "int8_attention.py").is_file():
+        package_dir = candidate / "h3_optimizations"
+        if (package_dir / "native" / "int8_attention.py").is_file():
             sys.path.insert(0, str(candidate))
-            return candidate
+            try:
+                return importlib.import_module(
+                    "h3_optimizations.native.int8_attention"
+                )
+            except ImportError as exc:
+                raise ImportError(
+                    f"Found H3-Optimizations at {candidate}, but its native "
+                    f"attention module could not be imported: {exc}"
+                ) from exc
+
+    searched = "\n".join(f"  - {path}" for path in candidates)
     raise FileNotFoundError(
-        "H3-Optimizations source not found. Expected a sibling "
-        "custom_nodes/H3-Optimizations checkout."
+        "H3-Optimizations source not found. Checked:\n" + searched
     )
 
 
@@ -40,8 +50,6 @@ def _route(native, *, sequence: int, heads: int, keep_fraction: float):
     q_tiles = (sequence + q_tile - 1) // q_tile
     kv_tiles = (sequence + kv_tile - 1) // kv_tile
     keep = max(1, min(kv_tiles, round(kv_tiles * keep_fraction)))
-    # Evenly spaced, sorted absolute KV tile indices. This exercises the
-    # native sparse traversal without pretending to be the trained H3 router.
     selected = torch.linspace(
         0, kv_tiles - 1, steps=keep, device="cuda"
     ).round().to(torch.int32).unique(sorted=True)
@@ -82,9 +90,7 @@ def main() -> int:
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is unavailable; run this test in the CUDA environment.")
 
-    _add_reference_pack()
-    from h3_optimizations.native import int8_attention as native
-
+    native = _load_native_backend()
     device = torch.device("cuda")
     props = torch.cuda.get_device_properties(device)
     capability = torch.cuda.get_device_capability(device)
