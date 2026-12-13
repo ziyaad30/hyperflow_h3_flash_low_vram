@@ -1,0 +1,112 @@
+"""Standalone MiniMax-H3 HyperFlow FL2VA transformer block math.
+
+Projection execution, rotary embedding and attention are injected so this module
+can use the GGUF/Triton backend without importing Diffusers or HyperFlow.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Callable
+import torch
+import torch.nn.functional as F
+
+Tensor = torch.Tensor
+ProjectFn = Callable[[str, Tensor], Tensor]
+AttentionFn = Callable[[Tensor, Tensor, Tensor], Tensor]
+RopeFn = Callable[[Tensor, Tensor], tuple[Tensor, Tensor]]
+
+@dataclass(frozen=True)
+class BlockWeights:
+    adaln_weight: Tensor
+    adaln_bias: Tensor
+    norm1_weight: Tensor
+    norm2_weight: Tensor
+    q_norm_weight: Tensor
+    k_norm_weight: Tensor
+
+@dataclass(frozen=True)
+class BlockInputs:
+    hidden: Tensor                 # [tokens, 5376]
+    temb: Tensor                   # [tokens, 5376], already combines (t,r)
+    modality_ids: Tensor           # [tokens], values 0=video, 1=audio, 2=text
+    rope_cos: Tensor
+    rope_sin: Tensor
+
+def rms_norm(x: Tensor, weight: Tensor, eps: float = 1e-5) -> Tensor:
+    xf = x.float()
+    inv = torch.rsqrt(xf.square().mean(dim=-1, keepdim=True) + eps)
+    return (xf * inv).to(x.dtype) * weight.to(x.dtype)
+
+def qk_rms_norm(x: Tensor, weight: Tensor, eps: float = 1e-5) -> Tensor:
+    # x: [tokens, heads, head_dim]
+    return rms_norm(x, weight, eps)
+
+def hyperflow_two_time_embedding(emb_t: Tensor, emb_r: Tensor, gate: float) -> Tensor:
+    if emb_t.shape != emb_r.shape:
+        raise ValueError(f"t/r embedding shape mismatch: {tuple(emb_t.shape)} vs {tuple(emb_r.shape)}")
+    return emb_t + gate * (emb_r - emb_t)
+
+def adaln_modulate(temb: Tensor, weights: BlockWeights, modality_ids: Tensor,
+                   group: int, hidden_size: int = 5376) -> tuple[Tensor, Tensor, Tensor]:
+    """Return shift, scale, gate for one of the six AdaLN groups."""
+    if temb.ndim != 2 or temb.shape[-1] != hidden_size:
+        raise ValueError("temb must be [tokens, hidden_size]")
+    if weights.adaln_weight.shape != (hidden_size, 18 * hidden_size):
+        raise ValueError("AdaLN weight must project hidden_size to 18*hidden_size")
+    if weights.adaln_bias.numel() != 18 * hidden_size:
+        raise ValueError("AdaLN bias must contain 18*hidden_size values")
+    if not 0 <= group < 6:
+        raise ValueError("AdaLN group must be in [0,5]")
+    # 3 modality banks × 6 (shift/scale/gate for MSA and MLP).
+    projected = F.linear(F.silu(temb), weights.adaln_weight, weights.adaln_bias)
+    projected = projected.reshape(-1, 3, 6, hidden_size)
+    rows = torch.arange(temb.shape[0], device=temb.device)
+    selected = projected[rows, modality_ids.long(), group]
+    return selected.chunk(3, dim=-1)
+
+class MiniMaxH3HyperFlowBlock:
+    """One retained H3 block; quantized linears/attention are backend callbacks."""
+    def __init__(self, weights: BlockWeights, project: ProjectFn,
+                 attention: AttentionFn, apply_rope: RopeFn,
+                 *, heads: int = 56, head_dim: int = 128, eps: float = 1e-5):
+        self.weights, self.project = weights, project
+        self.attention, self.apply_rope = attention, apply_rope
+        self.heads, self.head_dim, self.eps = heads, head_dim, eps
+        if heads * head_dim != 7168:
+            raise ValueError("H3 attention geometry must produce 7168 projection features")
+
+    def __call__(self, inputs: BlockInputs) -> Tensor:
+        x, temb, mods = inputs.hidden, inputs.temb, inputs.modality_ids
+        if x.ndim != 2 or x.shape[-1] != 5376 or temb.shape != x.shape:
+            raise ValueError("hidden and temb must both be [tokens,5376]")
+        if mods.shape != (x.shape[0],):
+            raise ValueError("modality_ids must contain one id per token")
+        shift, scale, gate = adaln_modulate(temb, self.weights, mods, 0)
+        n = rms_norm(x, self.weights.norm1_weight, self.eps)
+        n = n * (1 + scale) + shift
+        qkv = self.project("qkv", n)
+        if qkv.shape != (x.shape[0], 3 * self.heads * self.head_dim):
+            raise ValueError(f"QKV projection returned {tuple(qkv.shape)}")
+        q, k, v = qkv.split(self.heads * self.head_dim, dim=-1)
+        q = q.reshape(-1, self.heads, self.head_dim)
+        k = k.reshape(-1, self.heads, self.head_dim)
+        v = v.reshape(-1, self.heads, self.head_dim)
+        q = qk_rms_norm(q, self.weights.q_norm_weight, self.eps)
+        k = qk_rms_norm(k, self.weights.k_norm_weight, self.eps)
+        q, k = self.apply_rope(q, k)
+        a = self.attention(q, k, v).reshape(x.shape[0], -1)
+        a = self.project("attn.out_proj", a)
+        if a.shape != x.shape:
+            raise ValueError("attention output projection must return [tokens,5376]")
+        h = x + gate * a
+        shift, scale, gate = adaln_modulate(temb, self.weights, mods, 3)
+        n = rms_norm(h, self.weights.norm2_weight, self.eps)
+        n = n * (1 + scale) + shift
+        fc = self.project("mlp.fc1", n)
+        if fc.shape[-1] != 28672:
+            raise ValueError("H3 SwiGLU fc1 must return 28672 features")
+        value, gate_part = fc.chunk(2, dim=-1)
+        mlp = F.silu(gate_part) * value
+        mlp = self.project("mlp.fc2", mlp)
+        if mlp.shape != h.shape:
+            raise ValueError("MLP fc2 must return [tokens,5376]")
+        return h + gate * mlp
