@@ -1,7 +1,7 @@
 # Beta Status
 
 ## Current stage
-**Stage 91 — reusable checkpoint-driven block dispatcher (awaiting local validation)**
+**Stage 92 — synthetic MiniMax-H3 HyperFlow FL2VA transformer block contract (awaiting local validation)**
 
 Stages 6 and 7 passed:
 - Independent CPU Q4_K and Q6_K decoders exactly match the GGUF reference on selected real checkpoint tensors (max absolute error 0; RMSE 0).
@@ -750,3 +750,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `debug/91_checkpoint_block_dispatch.py`; local execution is pending. No Stage 91 pass is claimed yet.
 
 **Product direction:** continue into the complete standalone transformer, conditioning, HyperFlow sampler/pipeline, video/audio VAEs, low-VRAM runtime and LoRA. Passing block tests are component validation only; end-to-end FL2VA generation remains the objective.
+
+
+## 2026-12-13 — Stage 91 PASS / Stage 92 pushed
+
+- Stage 91 passed against the actual GGUF: 47 blocks; layout counts 29 fused/dense/dense/dense, 16 fully factorised, one factorised/factorised/factorised/dense, one fused/dense/dense/factorised.
+- Projection cases passed for blocks 1, 2, 3 and 46, including the variable factor ranks and hybrid FC2 rank 3072.
+- Added `engine/transformer_block.py`, the first reusable standalone MiniMax-H3 HyperFlow transformer-block implementation. Projection, attention and RoPE backends are injected to keep quantized execution independent and testable.
+- Added `debug/92_h3_transformer_block_contract.py`; synthetic contract test awaits local execution. This does not yet validate real checkpoint execution.
+- Full target remains **MiniMax-H3 HyperFlow FL2VA**: complete multimodal transformer, conditioning, HyperFlow sampler, video/audio decoders, low-VRAM runtime, LoRA and end-to-end FL2VA generation.
