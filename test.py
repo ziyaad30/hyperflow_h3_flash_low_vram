@@ -5,8 +5,10 @@ at 256x256 so the first visual check stays small and inexpensive.
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import time
+from ctypes import wintypes
 from pathlib import Path
 
 from engine.pipeline import generate_h3_fl2va_to_file
@@ -35,6 +37,61 @@ def report(event: str, **values) -> None:
     print(json.dumps({"event": event, **values}, separators=(",", ":"), default=str), flush=True)
 
 
+def memory_snapshot() -> dict[str, int] | None:
+    """Compact Windows process-private and system-available RAM telemetry."""
+    if __import__("os").name != "nt":
+        return None
+
+    class PROCESS_MEMORY_COUNTERS_EX(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+            ("PrivateUsage", ctypes.c_size_t),
+        ]
+
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", wintypes.DWORD),
+            ("dwMemoryLoad", wintypes.DWORD),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    counters = PROCESS_MEMORY_COUNTERS_EX()
+    counters.cb = ctypes.sizeof(counters)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if not psapi.GetProcessMemoryInfo(
+        kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+    ):
+        return None
+    status = MEMORYSTATUSEX()
+    status.dwLength = ctypes.sizeof(status)
+    if not kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    mib = 1024 * 1024
+    return {
+        "private_mib": round(counters.PrivateUsage / mib),
+        "working_set_mib": round(counters.WorkingSetSize / mib),
+        "pagefile_mib": round(counters.PagefileUsage / mib),
+        "available_ram_mib": round(status.ullAvailPhys / mib),
+        "system_load_pct": int(status.dwMemoryLoad),
+    }
+
+
 def main() -> int:
     if isinstance(TRIM_BLOCK_INTERVAL, bool) or not isinstance(TRIM_BLOCK_INTERVAL, int) or TRIM_BLOCK_INTERVAL < 1:
         raise ValueError("TRIM_BLOCK_INTERVAL must be a positive integer")
@@ -45,7 +102,12 @@ def main() -> int:
     started = time.perf_counter()
 
     def on_stage(stage: str) -> None:
-        report("stage", name=stage, elapsed_s=round(time.perf_counter() - started, 1))
+        report(
+            "stage",
+            name=stage,
+            elapsed_s=round(time.perf_counter() - started, 1),
+            memory=memory_snapshot(),
+        )
 
     def on_step(step: int, total: int) -> None:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
@@ -56,6 +118,7 @@ def main() -> int:
         completed_blocks = (step - 1) * 47 + stored + 1
         report(
             "progress",
+            memory=memory_snapshot() if completed_blocks == 1 or completed_blocks % 7 == 0 or completed_blocks == total_blocks else None,
             progress=f"{completed_blocks}/{total_blocks}",
             completed=completed_blocks,
             total=total_blocks,
