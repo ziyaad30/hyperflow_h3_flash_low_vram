@@ -233,9 +233,12 @@ class H3LightVAELiteVideoDecoder:
         return hidden, cos, sin, t, h, w
 
     @torch.no_grad()
-    def _decode_tile_group(self, f, tiles: list[torch.Tensor], on_layer: Callable[[int], None] | None):
+    def _decode_tile_group(self, f, tiles: list[torch.Tensor], on_layer: Callable[[int], None] | None,
+                           should_abort: Callable[[], bool] | None = None):
         states = [self._prepare_tile(tile) for tile in tiles]
         for index in range(self.num_layers):
+            if should_abort is not None and should_abort():
+                raise InterruptedError("H3 video VAE decode cancelled")
             block = _VAEBlock(f, index, self.device, self.dim, self.heads, self.head_dim)
             updated = []
             for hidden, cos, sin, t, h, w in states:
@@ -254,7 +257,8 @@ class H3LightVAELiteVideoDecoder:
             outputs.append(decoded.float().cpu())
         return outputs
 
-    def _decode_spatial_tiled(self, f, z: torch.Tensor, on_layer=None) -> torch.Tensor:
+    def _decode_spatial_tiled(self, f, z: torch.Tensor, on_layer=None,
+                              should_abort: Callable[[], bool] | None = None) -> torch.Tensor:
         _, _, _, latent_h, latent_w = z.shape
         pixel_h, pixel_w = latent_h * self.vae_ratio, latent_w * self.vae_ratio
         y_idx, y_len, y_overlap = self._split_tiles(pixel_h)
@@ -266,7 +270,7 @@ class H3LightVAELiteVideoDecoder:
                          x0 // self.vae_ratio:(x0 + xw) // self.vae_ratio]
                 tiles.append(tile)
                 coords.append((i, j))
-        decoded_tiles = self._decode_tile_group(f, tiles, on_layer)
+        decoded_tiles = self._decode_tile_group(f, tiles, on_layer, should_abort)
         rows = []
         for i in range(len(y_idx)):
             row = [decoded_tiles[i * len(x_idx) + j] for j in range(len(x_idx))]
@@ -353,7 +357,8 @@ class H3LightVAELiteVideoDecoder:
         return write_pos
 
     @torch.no_grad()
-    def decode(self, latents: torch.Tensor, on_layer: Callable[[int], None] | None = None) -> torch.Tensor:
+    def decode(self, latents: torch.Tensor, on_layer: Callable[[int], None] | None = None,
+               should_abort: Callable[[], bool] | None = None) -> torch.Tensor:
         if latents.ndim != 5 or latents.shape[1] != 24:
             raise ValueError("H3 video latents must be [1,24,T,H,W]")
         if latents.shape[0] != 1:
@@ -378,10 +383,12 @@ class H3LightVAELiteVideoDecoder:
             write_pos = 0
             chunk_dec = self.tokens_chunk_size * self.vae_ratio_t
             for chunk_index in range(chunks):
+                if should_abort is not None and should_abort():
+                    raise InterruptedError("H3 video VAE decode cancelled")
                 start = chunk_index * self.tokens_chunk_size
                 end = start + self.tokens_chunk_size + self.token_overlap
                 clip_z = z[:, :, start:end]
-                clip_dec = self._decode_spatial_tiled(f, clip_z, on_layer)
+                clip_dec = self._decode_spatial_tiled(f, clip_z, on_layer, should_abort)
                 split_count = int(self.token_drop > 0) + 1
                 for part_index in range(split_count):
                     f0 = part_index * chunk_dec
