@@ -62,7 +62,7 @@ def denoise_h3_fl2va(
     stored_block_indices: Iterable[int] = range(47),
     dropped_blocks: Iterable[int] = (6, 21, 22),
     attention_backend: str = "triton",
-    update_form: str = "velocity",
+    update_form: str = "blend",
     stochastic_sampling: bool = False,
     generator: torch.Generator | None = None,
     condition_video_timestep: float = 0.999,
