@@ -19,19 +19,33 @@ from runtime.h3_block_loader import H3BlockDispatch, apply_linear
 from runtime.h3_triton_attention import triton_attention
 
 
-def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device) -> torch.Tensor:
-    tensor = ref.tensor
-    name = ref.quant
-    raw = np.ascontiguousarray(tensor.data)
-    count = int(np.prod(shape))
-    if name == "BF16":
-        if raw.dtype != np.uint8 or raw.nbytes != count * 2:
-            raise ValueError(f"{ref.name}: expected {count * 2} BF16 bytes")
-        value = torch.from_numpy(raw.view("<u2").reshape(shape).copy()).view(torch.bfloat16)
-    elif name == "F32":
-        value = torch.from_numpy(np.asarray(raw, dtype=np.float32).reshape(shape).copy())
-    else:
-        raise TypeError(f"{ref.name}: unsupported auxiliary dtype {name}")
+def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device,
+                host_cache: dict[str, torch.Tensor]) -> torch.Tensor:
+    # Decode/copy each small auxiliary from the read-only GGUF mapping once.
+    # Keep the host tensor for reuse, but materialize only the active block's
+    # CUDA copy. This avoids repeating NumPy conversion and host allocation on
+    # every denoising step without pinning all block weights on the GPU.
+    value = host_cache.get(ref.name)
+    if value is None:
+        tensor = ref.tensor
+        name = ref.quant
+        raw = np.ascontiguousarray(tensor.data)
+        count = int(np.prod(shape))
+        if name == "BF16":
+            if raw.dtype != np.uint8 or raw.nbytes != count * 2:
+                raise ValueError(f"{ref.name}: expected {count * 2} BF16 bytes")
+            value = torch.from_numpy(
+                raw.view("<u2").reshape(shape).copy()
+            ).view(torch.bfloat16)
+        elif name == "F32":
+            value = torch.from_numpy(
+                np.asarray(raw, dtype=np.float32).reshape(shape).copy()
+            )
+        else:
+            raise TypeError(f"{ref.name}: unsupported auxiliary dtype {name}")
+        host_cache[ref.name] = value
+    elif tuple(value.shape) != shape:
+        raise ValueError(f"{ref.name}: cached auxiliary shape mismatch")
     return value.to(device=device)
 
 
@@ -80,12 +94,12 @@ class H3BlockRuntime:
         shared = self.dispatch.shared
         hidden, head_dim = 5376, 128
         self.weights = BlockWeights(
-            adaln_weight=_aux_tensor(shared["adaln_weight"], (18 * hidden, 16), self.device),
-            adaln_bias=_aux_tensor(shared["adaln_bias"], (18 * hidden,), self.device),
-            norm1_weight=_aux_tensor(shared["norm1"], (hidden,), self.device),
-            norm2_weight=_aux_tensor(shared["norm2"], (hidden,), self.device),
-            q_norm_weight=_aux_tensor(shared["q_norm"], (head_dim,), self.device),
-            k_norm_weight=_aux_tensor(shared["k_norm"], (head_dim,), self.device),
+            adaln_weight=_aux_tensor(shared["adaln_weight"], (18 * hidden, 16), self.device, self.dispatch.host_auxiliary),
+            adaln_bias=_aux_tensor(shared["adaln_bias"], (18 * hidden,), self.device, self.dispatch.host_auxiliary),
+            norm1_weight=_aux_tensor(shared["norm1"], (hidden,), self.device, self.dispatch.host_auxiliary),
+            norm2_weight=_aux_tensor(shared["norm2"], (hidden,), self.device, self.dispatch.host_auxiliary),
+            q_norm_weight=_aux_tensor(shared["q_norm"], (head_dim,), self.device, self.dispatch.host_auxiliary),
+            k_norm_weight=_aux_tensor(shared["k_norm"], (head_dim,), self.device, self.dispatch.host_auxiliary),
         )
 
         def project(name: str, x: torch.Tensor) -> torch.Tensor:
