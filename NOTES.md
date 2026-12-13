@@ -1063,3 +1063,8 @@ Stage 78 now scales the same integrated forward to 256 tokens to check attention
 ### Stage 78 — integrated block-10 forward at 256 tokens: PASS
 
 The complete real-weight block-10 forward passed at 256 tokens on the GTX 1650. All operations from AdaLN through both residual paths completed; output `[256,5376]` finite. Runtime 0.1094 s; peak allocated VRAM 306.42 MiB. Compared with 128 tokens, runtime rose by 0.0162 s and peak allocation by 49.70 MiB. Stage 79 scales the same path to 512 tokens.
+
+
+### Stage 79 — integrated block-10 forward at 512 tokens: PASS
+
+The full real-weight block-10 path passed at 512 tokens on the GTX 1650. Output `[512,5376]` finite; runtime 0.1189 s; peak allocated VRAM 406.45 MiB. Relative to 256 tokens, the additional 256 tokens cost 100.03 MiB peak VRAM and 0.0095 s in this measured run. Stage 80 tests 1024 tokens; this remains a single-block validation, not full-sequence throughput.
