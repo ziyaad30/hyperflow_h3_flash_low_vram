@@ -84,6 +84,7 @@ def write_h3_mp4(
                 process.wait()
                 raise
             if code != 0:
+                stderr_file.seek(0, 2)
                 stderr_file.seek(max(0, stderr_file.tell() - 500))
                 message = stderr_file.read().decode("utf-8", errors="replace")
                 output.unlink(missing_ok=True)
