@@ -51,10 +51,10 @@ def _load_aux(tensors: dict[str, Any], suffix: str, shape: tuple[int, ...],
 
 def _time_mlp(tensors: dict[str, Any], prefix: str, device: torch.device) -> TimestepMLPWeights:
     return TimestepMLPWeights(
-        linear1_weight=_load_aux(tensors, prefix + ".linear_1.weight", (5376, 256), device),
-        linear1_bias=_load_aux(tensors, prefix + ".linear_1.bias", (5376,), device),
-        linear2_weight=_load_aux(tensors, prefix + ".linear_2.weight", (16, 5376), device),
-        linear2_bias=_load_aux(tensors, prefix + ".linear_2.bias", (16,), device),
+        linear1_weight=_load_aux(tensors, prefix + ".proj_in.weight", (5376, 256), device),
+        linear1_bias=_load_aux(tensors, prefix + ".proj_in.bias", (5376,), device),
+        linear2_weight=_load_aux(tensors, prefix + ".proj_out.weight", (16, 5376), device),
+        linear2_bias=_load_aux(tensors, prefix + ".proj_out.bias", (16,), device),
     )
 
 
@@ -69,20 +69,20 @@ def load_h3_top_level_weights(
         endpoint=_time_mlp(tensors, "endpoint_time_embedder", device),
     )
     inputs = InputProjectionWeights(
-        video_weight=_load_aux(tensors, "proj_in.weight", (5376, 96), device),
-        video_bias=_load_aux(tensors, "proj_in.bias", (5376,), device),
-        audio_weight=_load_aux(tensors, "audio_proj_in.weight", (5376, 32), device),
-        audio_bias=_load_aux(tensors, "audio_proj_in.bias", (5376,), device),
-        context_weight=_load_aux(tensors, "context_embedder.weight", (5376, 5120), device),
-        context_bias=_load_aux(tensors, "context_embedder.bias", (5376,), device),
+        video_weight=_load_aux(tensors, "video_patch_proj.weight", (5376, 96), device),
+        video_bias=_load_aux(tensors, "video_patch_proj.bias", (5376,), device),
+        audio_weight=_load_aux(tensors, "audio_patch_proj.weight", (5376, 32), device),
+        audio_bias=_load_aux(tensors, "audio_patch_proj.bias", (5376,), device),
+        context_weight=_load_aux(tensors, "condition_proj.weight", (5376, 5120), device),
+        context_bias=_load_aux(tensors, "condition_proj.bias", (5376,), device),
     )
     outputs = OutputProjectionWeights(
-        norm_weight=_load_aux(tensors, "norm_out.norm.weight", (5376,), device),
-        norm_linear_weight=_load_aux(tensors, "norm_out.linear.weight", (10752, 16), device),
-        norm_linear_bias=_load_aux(tensors, "norm_out.linear.bias", (10752,), device),
-        video_weight=_load_aux(tensors, "proj_out.weight", (96, 5376), device),
-        video_bias=_load_aux(tensors, "proj_out.bias", (96,), device),
-        audio_weight=_load_aux(tensors, "audio_proj_out.weight", (32, 5376), device),
-        audio_bias=_load_aux(tensors, "audio_proj_out.bias", (32,), device),
+        norm_weight=_load_aux(tensors, "final_layer.norm.weight", (5376,), device),
+        norm_linear_weight=_load_aux(tensors, "final_layer.adaln_proj.linear.weight", (10752, 16), device),
+        norm_linear_bias=_load_aux(tensors, "final_layer.adaln_proj.linear.bias", (10752,), device),
+        video_weight=_load_aux(tensors, "final_layer.video_out.weight", (96, 5376), device),
+        video_bias=_load_aux(tensors, "final_layer.video_out.bias", (96,), device),
+        audio_weight=_load_aux(tensors, "final_layer.audio_out.weight", (32, 5376), device),
+        audio_bias=_load_aux(tensors, "final_layer.audio_out.bias", (32,), device),
     )
     return H3TopLevelWeights(time, inputs, outputs)
