@@ -1513,3 +1513,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added progress callbacks for denoising steps, video VAE layers and audio channel/stage/resblock positions.
 - MP4 muxing now converts and writes one video frame at a time instead of allocating a second full-video RGB copy in host RAM.
 - The pipeline validates exact decoded video frames and audio latent-hop sample counts before returning the result.
+
+
+## Stage 126 — first/last keyframe FL2VA path
+
+- Added a dedicated metadata-driven LightVAE-Lite keyframe encoder using `lightvae-lite-h3-encoder.safetensors`, separate from the INT8 ConvRot video decoder checkpoint.
+- The encoder reads the checkpoint's `architecture` metadata and `kept_residual_indices`, reconstructs full/pruned residual blocks, loads strictly, and streams FP16 modules to CUDA one at a time. Default tile geometry is 128 px with 64 px overlap for the 4 GB GPU.
+- First-frame input is resized to the target canvas; last-frame input is cover-resized and center-cropped. The encoder returns normalized 24-channel single-frame latents. Posterior mean is the default (matching the existing H3 video-VAE keyframe path); posterior sampling remains configurable.
+- Added first/last condition rows to packed video input, condition-noise augmentation at 0.999, and matching pinned (t,r) rows. Generated video latents remain separate for final decoding.
+- Added native Qwen block-24 capture through the custom `llama_get_layer_output` binding and automatic ClipProj application when no custom text conditioner is supplied. Qwen text conditioning remains independent of the LightVAE image-conditioning stream.
+- The new keyframe encoder and complete pipeline wiring are implementation-only at this point. They have not been run against the local encoder checkpoint or through a complete FL2VA generation; no end-to-end success is claimed.
