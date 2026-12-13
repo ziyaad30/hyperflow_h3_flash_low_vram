@@ -640,3 +640,14 @@ The GGUF has 47 block namespaces. Factor ranks and quant types differ by block; 
 Run `debug/84_raw_block_tensor_inventory.py` to inspect complete tensor names, shapes and quant types for representative blocks, plus compact per-block tensor counts for all 47 namespaces. This determines the actual block families and prevents a false dropped-block assumption.
 
 - 2026-12-13: Stage 83 passed; Stage 84 pushed.
+
+
+### Stage 84 — raw tensor inventory: PASS
+
+All 47 block namespaces contain tensors. Empty factor signatures from Stage 83 are fused-weight blocks, not dropped blocks. The checkpoint contains fused dense layouts, factorized layouts with variable ranks, and hybrid block 46 (fused QKV/output/FC1 plus factorized FC2). Dispatch must use actual tensor presence, not block index or assumed rank.
+
+### Stage 85 — fused block-0 integrated forward: AWAITING TEST
+
+Run `debug/85_block0_fused_integrated_forward.py`. It exercises block 0's Q6_K fused QKV and dense attention/MLP projections through a complete integrated block forward.
+
+- 2026-12-13: Stage 84 passed; Stage 85 pushed.
