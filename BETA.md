@@ -951,3 +951,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Corrected top-level tensor lookup to the GGUF-native MiniMax-H3 names: video/audio patch projections, condition projection, proj_in/proj_out timestep MLPs, and final-layer norm/AdaLN/output heads.
 - Added `runtime/h3_token_refiner_runtime.py` to bind and execute both GGUF text-refiner layers with quantized projections and SDPA/Triton attention.
 - Exact local suffix and dtype validation is still required; this code has not yet been executed against the local GGUF.
+
+
+## Stage 117 — initial video/audio noise streams added
+
+- Added `engine/latents.py` for initial video latent noise, video patchification and channel-major stereo audio noise rows, using one generator in upstream draw order.
+- This covers initial generated latents for the text-to-video/audio path; image/keyframe conditioning and VAE encoding remain separate.
