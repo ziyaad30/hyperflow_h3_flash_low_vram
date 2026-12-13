@@ -1582,10 +1582,17 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Performance is not accepted: one 47-block denoising pass took 326.5 s. Next optimization work must profile quantized weight transfer/decode, projection GEMM, attention and block dispatch separately, then target the dominant cost without adding synchronization to the hot path.
 
 
-## Stage 134 — critical H3 SwiGLU ordering correction
+## Stage 134 — SwiGLU ordering correction (checkpoint verification outstanding)
 
-- Compared the new HyperFlow transformer and token-refiner MLPs against the known-working LowVRAM-MiniMax-H3 implementation.
-- Found a confirmed functional mismatch: the original MiniMax-H3 GGUF FC1 projection stores its fused halves as [gate, value], and the working implementation computes SiLU(gate) * value. The new HyperFlow block and token-refiner code had interpreted the halves as [value, gate].
-- Corrected both paths to use one shared h3_swiglu helper with the checkpoint's [gate, value] ordering. This affects all 47 retained transformer blocks and both token-refiner layers, so it can directly corrupt every model prediction and plausibly explains the noise output.
-- Added a focused regression test for the exact half ordering and odd-width rejection.
-- This is a source-level correctness fix. It has been pushed but is not yet locally executed or confirmed to produce a recognisable video; the next validation is the existing 256×256, official 4-step generation test.
+- A shared h3_swiglu helper was introduced in the transformer and token refiner, with [gate, value] ordering, based on the separate LowVRAM-MiniMax-H3 implementation.
+- Important qualification: that repository uses a different GGUF. Its FC1 half ordering is not proof of HyperFlow H3's ordering. The HyperFlow-specific ordering has not yet been independently verified against its own checkpoint/conversion source; do not treat this change as confirmed until that check is complete.
+- Added tests/test_swiglu_order.py to test the helper's declared operation. This unit test does not establish that the declared ordering matches HyperFlow H3.
+- The user reports the one-step run now produces a non-noise image/video, but the visual quality and this SwiGLU assumption remain unverified.
+
+## Stage 135 — correct LightVAE-Lite video RoPE axes
+
+- User reports the HyperFlow video decode has visible spatial tile boundaries, while the VAE decode in LowVRAM-MiniMax-H3 is smooth.
+- Compared the decoder implementations. The working repository's CPU-streamed decoder explicitly mirrors ViTDecoder.forward and selects the decoder's final two axes, (height, width), for video RoPE. Its code comment warns that including the singleton temporal axis corrupts rotary positions and creates visibly tiled/repeated output.
+- HyperFlow runtime/h3_video_decoder.py instead generated RoPE IDs for (time, height, width), used three rotary axes, and appended three-dimensional register-token IDs. This is a concrete decoder-geometry mismatch for the same LightVAE-Lite video decoder contract.
+- Changed HyperFlow's VAE tile preparation to use only 2D spatial coordinates (height, width), two-axis RoPE tables, and two-dimensional suffix IDs. Kept HyperFlow's own INT8 ConvRot weights, temporal chunking, tile geometry, and decoder implementation; no VAE code was copied wholesale.
+- Pushed as commit 5afd11c. Source-level correction only: the user's next decode must confirm whether tile boundaries are gone. Do not claim visual success until that test is reported.
