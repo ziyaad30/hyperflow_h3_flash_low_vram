@@ -1095,3 +1095,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Found a concrete implementation difference: the working H3 video decoder uses 2D spatial RoPE over (height, width), while HyperFlow's decoder had included time and used 3D RoPE coordinates for every spatial tile.
 - Updated HyperFlow runtime/h3_video_decoder.py to use 2D spatial IDs and two-axis RoPE. Kept its own checkpoint loading, INT8 ConvRot layers, tile blending, and temporal chunking intact.
 - Commit: 5afd11c. Validation pending; the next user decode determines whether this removes the visible tile boundaries.
+
+## Stage 136 — demo UI ready; longer-run test pending
+
+- Finished the standalone Flask `demo_app.py` interface and added Flask to `requirements.txt`.
+- Defaults are set to the diagnostic prompt “A woman with blonde hair looks at the camera.”, 512×288, 39 frames, and one explicit diagnostic sigma interval `(1.0, 0.0)`. The official 4/6/8-step schedules remain selectable and unchanged.
+- UI includes all generation inputs, optional first/last frame uploads, live HH:MM:SS elapsed time, total transformer-block progress, stage reporting, cancel, and embedded MP4 playback.
+- No local UI or generation test is claimed yet. User validation of the 39-frame render and elapsed time is pending.
