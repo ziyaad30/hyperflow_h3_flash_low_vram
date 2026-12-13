@@ -629,3 +629,14 @@ GTX 1650: full block-10 forward passed at 4096 tokens; finite `[4096,5376]` outp
 Run `debug/83_all_block_factor_map.py`. It reports compact grouped factor ranks and quant types for all transformer blocks, enabling correct generic block loading.
 
 - 2026-12-13: Stage 82 passed; sequence ladder closed; Stage 83 pushed.
+
+
+### Stage 83 — all-block factor map: PASS
+
+The GGUF has 47 block namespaces. Factor ranks and quant types differ by block; block 10 cannot be used as a universal rank template. Block 1 uses Q6_K factors, block 2 has larger Q4_K ranks, and later blocks vary. Block 46 reports only `mlp.fc2` in the factor map. Twenty-nine namespaces have no detected factor pairs, but this diagnostic did not inventory every possible tensor name, so these must not be classified as dropped/identity blocks yet.
+
+### Stage 84 — raw tensor inventory: AWAITING TEST
+
+Run `debug/84_raw_block_tensor_inventory.py` to inspect complete tensor names, shapes and quant types for representative blocks, plus compact per-block tensor counts for all 47 namespaces. This determines the actual block families and prevents a false dropped-block assumption.
+
+- 2026-12-13: Stage 83 passed; Stage 84 pushed.
