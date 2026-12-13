@@ -862,3 +862,15 @@ These rules are instructions to the assistant working on this repository. They a
 ## Stage 57 — fused Q/K RMSNorm + partial RoPE parity: AWAITING TEST
 
 - Added `debug/57_triton_qk_rmsnorm_partial_rope_4096_tokens.py`. Tests Q and K independently using per-head RMSNorm (epsilon 1e-5), followed by the confirmed 3-axis 96-dimension split-half RoPE. Compares both outputs with a PyTorch reference and reports combined Q/K pair runtime.
+
+
+## Stage 57 — fused Q/K RMSNorm + partial RoPE parity: PASS
+
+- GTX 1650 / SM75, 4096 tokens, 56 heads x 128 dimensions. Both Q and K passed per-head RMSNorm followed by 96-dimension split-half RoPE; the final 32 dimensions remain unrotated.
+- Q max abs error 1.9073486e-6, RMSE 5.0099761e-8; K max abs error 1.9073486e-6, RMSE 4.8413639e-8.
+- Median paired Q+K kernel runtime 5.57056 ms. This confirms the fused normalization/RoPE operation against the isolated PyTorch reference; it does not yet validate attention.
+
+## Stage 58 — full non-causal self-attention parity: AWAITING TEST
+
+- Added debug/58_triton_full_self_attention_256_tokens.py to compare a standalone Triton full-sequence attention operation against PyTorch SDPA at 256 tokens, 56 heads x 128 dimensions.
+- This is a bounded correctness test of the confirmed non-causal attention semantics, not the final long-sequence memory-efficient kernel. It checks numerical parity and reports warmed kernel runtime.
