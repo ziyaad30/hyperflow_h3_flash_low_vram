@@ -1683,3 +1683,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - The denoising loop now releases prior-step packed activations before the next forward and uses in-place updates only for the dead previous latent state. The public sampler default remains non-mutating.
 - Commits: `a13f219` (rolling ETA), `2cc8c33` (token-refiner compatibility), `d6bc590` and `44aa8b0` (sampler/activation lifetime).
 - Static code inspection completed; local Windows/CUDA generation remains required to validate runtime behavior and measure end-to-end impact.
+
+### Krea runtime implementation — avoid per-projection FP32 activation/output copies (2026-12-13)
+
+- `runtime/h3_triton_gemm.py` now keeps projection input activations in their existing dtype (normally BF16) and casts loaded values to FP32 inside the Triton kernel for accumulation. Previously every quantized projection created a full FP32 CUDA copy of its input activation.
+- The Triton kernels still accumulate dot products in FP32, but now store directly into an output tensor with the activation dtype. This is numerically equivalent to the prior FP32 output followed by a dtype cast, while avoiding a second full-size output allocation and conversion.
+- Q4_K/Q6_K weight decoding, accumulation order, tile geometry, and sampler/transformer math are unchanged. These changes reduce avoidable activation memory traffic across every quantized projection.
+- Commits: `06c40eb` (native-dtype activation input), `7237b13` (native-dtype output storage).
+- Hardware validation and the 512×288 generation comparison are pending; no speedup or parity result is claimed yet.
