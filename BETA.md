@@ -843,3 +843,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Block 10 at 256 tokens completed with finite Triton output. Full-block SDPA/Triton max absolute error 0.125; RMSE 0.00049246. Peak allocation 142.23 MiB SDPA vs 147.48 MiB Triton.
 - Not yet accepted as final parity: no output-scale normalization was reported and Triton peak was slightly higher. SDPA remains the default/reference.
 - Stage 101 is pushed for 4096-token real block-10 comparison with normalized RMSE and peak-memory reporting.
+
+
+## Stage 101 — real-block Triton attention parity: PASS
+
+- Real GGUF block 10, 4,096 tokens, finite FP32 output.
+- SDPA vs Triton: max absolute error 0.2265625; RMSE 0.0008484125; reference RMS 666.3441; normalized RMSE 1.27323e-6.
+- Peak allocated VRAM: SDPA 2,059.41 MiB; Triton 2,143.41 MiB. Triton is numerically validated but uses 84 MiB more peak allocation in this run. SDPA therefore remains the default; Triton is selectable.
+- Stage 102: stream all 47 real GGUF blocks with Triton attention at 128 tokens, checking finite outputs and peak VRAM. Awaiting local execution. This still does not constitute multimodal FL2VA generation.
