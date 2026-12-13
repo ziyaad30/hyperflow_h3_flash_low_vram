@@ -23,6 +23,7 @@ class H3StreamingBlockRunner:
         device: str | torch.device = "cuda",
         attention_backend: str = "triton",
         trim_block_interval: int = 7,
+        trim_enabled: bool = False,
     ):
         self.tensors = tensors
         self.device = torch.device(device)
@@ -32,6 +33,7 @@ class H3StreamingBlockRunner:
         if isinstance(trim_block_interval, bool) or int(trim_block_interval) <= 0:
             raise ValueError("trim_block_interval must be a positive integer")
         self.trim_block_interval = int(trim_block_interval)
+        self.trim_enabled = bool(trim_enabled)
         # Cache metadata-only dispatch objects for the lifetime of the GGUF
         # reader. TensorRefs keep mmap-backed projection payloads; no matrix
         # is decoded or copied to CUDA by constructing this cache.
@@ -67,7 +69,7 @@ class H3StreamingBlockRunner:
             del runtime
 
         completed = stored_index + 1
-        if completed % self.trim_block_interval == 0 or stored_index == 46:
+        if self.trim_enabled and (completed % self.trim_block_interval == 0 or stored_index == 46):
             memory = trim_process_working_set()
             before = memory["before_bytes"]
             after = memory["after_bytes"]
