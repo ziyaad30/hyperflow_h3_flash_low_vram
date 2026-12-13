@@ -1116,3 +1116,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Reports dense/factorized modes, quantization types, low-rank ranks and packed projection MiB. Uses GGUF metadata/read-only mapped tensor sizes only; it does not dequantize weights, allocate CUDA tensors, instantiate transformer blocks, or alter generation/runtime code.
 - This is intentionally separate from an active generation run. Run it after the current generation finishes; its result will show whether the consistently faster middle blocks have smaller/factorized projection workloads.
 - No sampler, transformer, VAE, text encoder, or running-generation code was changed.
+
+
+### Krea-inspired runtime branch — baseline confirmed (2026-12-13)
+
+- Created `feature/krea-low-vram-runtime` from `main` at `e8307755137c1dd112e4059afb787c25ae7b165e`; `main` remains unchanged.
+- User-confirmed 4-step 512×288 generation produced good video quality and completed 188/188 transformer block executions in 2,257.5 seconds (37m 37.5s).
+- Video decoding began at 2,257.7 seconds; audio decoding began at 2,302.6 seconds. This is the before-optimization generation baseline.
+- Next development targets Krea-style persistent GGUF reader lifetime, bounded projection staging, CUDA-resident activations and controlled block cleanup, adapted to HyperFlow's Q4_K/Q6_K Triton kernels and factorized projections. Preserve current model math and good output.
+- No new broad test sequence: reuse prior quantized GEMM parity results and perform focused validation of the changed path, followed by a generation comparison.
