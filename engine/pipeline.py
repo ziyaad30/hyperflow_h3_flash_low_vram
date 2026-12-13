@@ -56,6 +56,7 @@ def generate_h3_fl2va(
     update_form: str = "blend",
     on_denoise_step: Callable[[int, int], None] | None = None,
     on_video_layer: Callable[[int], None] | None = None,
+    should_abort: Callable[[], bool] | None = None,
 ) -> H3GenerationResult:
     """Generate and decode a complete text-to-video-and-audio H3 sample.
 
@@ -122,6 +123,7 @@ def generate_h3_fl2va(
         stochastic_sampling=stochastic_sampling,
         generator=generator,
         on_step=on_denoise_step,
+        should_abort=should_abort,
     )
     audio_latents = denoised.audio_latents
     del top_weights, tensor_map, reader, text_condition, prepared
