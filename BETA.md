@@ -1079,3 +1079,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - This establishes a successful plumbing/output pass only. The custom one-interval `(1.0, 0.0)` smoke schedule is not a canonical quality preset and does not validate normal 4/6/8-step generation quality.
 - Output was written to the model installation's global `settings.OUTPUT_ROOT`, which is not the test project's desired location. Updated `test.py` so its editable `OUTPUT_DIR` defaults to a `videos` folder beside the test script; it reports the resolved directory at startup.
 - Performance is not accepted: one 47-block denoising pass took 326.5 s. Next optimization work must profile quantized weight transfer/decode, projection GEMM, attention and block dispatch separately, then target the dominant cost without adding synchronization to the hot path.
+
+
+## Stage 134 — critical SwiGLU checkpoint-order fix pushed; validation pending
+
+- Found and corrected the fused FC1 half-order mismatch in both the main transformer and the two-layer token refiner.
+- MiniMax-H3 GGUF stores [gate, value]; the correct activation is SiLU(gate) * value. The previous standalone HyperFlow implementation used the reverse order.
+- Both paths now call the shared h3_swiglu implementation. Added tests/test_swiglu_order.py as a regression test.
+- This corrects a confirmed transformer-math defect, not a VAE or sampler change. Awaiting the user's next 256×256, 4-step output; no generation pass is claimed yet.
