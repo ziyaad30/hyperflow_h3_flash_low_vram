@@ -1604,3 +1604,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Default test configuration is the user's requested prompt, 512×288, 39 frames, and one diagnostic denoising interval `(1.0, 0.0)`. The UI also offers the official 4/6/8-step schedules; those use their canonical grids.
 - Includes live elapsed time in HH:MM:SS, continuous transformer-block progress, stage messages, cancellation, and an in-page MP4 player. Outputs are saved under the repository's `videos/` folder.
 - This is an application/code integration update only. The Flask UI has not been run on the user's machine; the 512×288, 39-frame generation test remains pending.
+
+
+## Stage 137 — live transformer ETA
+
+- Added a live ETA beside elapsed time in the Flask render monitor. The estimate starts with the first completed transformer block, so model/text-conditioning startup time does not distort the initial rate.
+- ETA is recalculated from completed transformer blocks and elapsed denoising time on each status refresh. It is hidden once transformer progress completes, while later decode/mux stages continue.
+- Source/UI change pushed; local browser validation is pending.
