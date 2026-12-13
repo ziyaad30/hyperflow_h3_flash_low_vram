@@ -1054,3 +1054,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Stage 129's GEMM FP32 input fix did not eliminate the BF16 PTX failure during denoising.
 - Identified the remaining source in Triton attention: BF16 Q/K/V and output pointers. The kernel now receives FP32 Q/K/V and writes FP32 output; the result is cast back to the original dtype outside Triton.
 - Awaiting rerun of the same 512×288, 22-frame, one-step test. No end-to-end pass is claimed.
+
+
+## Stage 131 — live smoke-test progress and read-only GGUF warning
+
+- Updated `test.py` to report compact transformer progress every four stored blocks (plus the first and last), including step, stored/logical block indices and elapsed time. The pipeline already exposed this callback; the smoke test now wires it to visible output.
+- Scoped suppression of PyTorch's non-writable NumPy warning to the exact GGUF mmap conversion in `runtime/h3_triton_gemm.py`. The source is deliberately read-only and is copied to CUDA before kernel use; no code writes through the CPU tensor. This avoids recreating a potentially multi-gigabyte host copy just to silence the warning.
+- These are observability/warning-handling changes only. The current local generation result is still pending; no end-to-end pass is claimed.
