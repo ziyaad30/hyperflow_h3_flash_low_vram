@@ -1185,3 +1185,5 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Quantized projection inputs are no longer copied into full FP32 activation buffers. Triton loads the original activation dtype and converts values to FP32 inside the kernel for accumulation.
 - Projection outputs are stored directly in the activation dtype after FP32 accumulation, eliminating the full FP32 output allocation and subsequent cast.
 - Commits: `06c40eb`, `7237b13`. Quantization and model math are unchanged; hardware validation remains pending.
+
+- Hardware guard: native BF16 projection buffers are enabled only on SM80+; SM75/GTX 1650 keeps the known FP32 staging path for compatibility. Commit: `de1321d`.
