@@ -20,7 +20,12 @@ from runtime.h3_triton_attention import triton_attention
 
 
 def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device,
-                host_cache: dict[str, torch.Tensor]) -> torch.Tensor:
+                host_cache: dict[str, torch.Tensor] | None = None) -> torch.Tensor:
+    # Token-refiner weights are materialized once for the refiner lifetime and
+    # may omit a reusable cache. Transformer-block dispatches supply one so
+    # their host auxiliaries persist across denoising steps.
+    if host_cache is None:
+        host_cache = {}
     # Decode/copy each small auxiliary from the read-only GGUF mapping once.
     # Keep the host tensor for reuse, but materialize only the active block's
     # CUDA copy. This avoids repeating NumPy conversion and host allocation on
