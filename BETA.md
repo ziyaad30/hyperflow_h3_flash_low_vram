@@ -1071,3 +1071,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - This is a host resident-working-set reclaim request, not a guarantee of lower committed RAM or VRAM. Runtime effectiveness on this H3 workload remains to be measured.
 
 - The IDE-run `test.py` exposes `TRIM_BLOCK_INTERVAL = 7` at the top; edit it to compare different positive intervals without modifying runtime files. The selected value is applied to the pipeline settings before generation and printed as a config event.
+
+
+## Stage 133 — first complete FL2VA smoke-test result
+
+- User completed the 512×288, 22-frame, one-step smoke test end to end: Qwen conditioning, transformer load, all 47 stored blocks, video decode, audio decode and MP4 mux succeeded. Total elapsed 352.3 s; denoising 326.5 s; audio decode 23.3 s; output duration 0.917 s; 22 decoded frames; audio `[1,2,29600]` at 32 kHz.
+- This establishes a successful plumbing/output pass only. The custom one-interval `(1.0, 0.0)` smoke schedule is not a canonical quality preset and does not validate normal 4/6/8-step generation quality.
+- Output was written to the model installation's global `settings.OUTPUT_ROOT`, which is not the test project's desired location. Updated `test.py` so its editable `OUTPUT_DIR` defaults to a `videos` folder beside the test script; it reports the resolved directory at startup.
+- Performance is not accepted: one 47-block denoising pass took 326.5 s. Next optimization work must profile quantized weight transfer/decode, projection GEMM, attention and block dispatch separately, then target the dominant cost without adding synchronization to the hot path.
