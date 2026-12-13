@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from collections.abc import Callable
 
 import torch
 import torch.nn as nn
@@ -167,14 +168,24 @@ class _BigVGANDecoder(nn.Module):
         self.activation_post = _Activation1d(final_channels)
         self.conv_post = _wn_conv1d(final_channels, 1, 7, 1, padding=3, bias=False)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, x: torch.Tensor,
+        on_progress: Callable[[int, int], None] | None = None,
+        should_abort: Callable[[], bool] | None = None,
+    ) -> torch.Tensor:
         x = self.conv_pre(x)
         for i in range(self.num_upsamples):
+            if should_abort is not None and should_abort():
+                raise InterruptedError("H3 audio VAE decode cancelled")
             x = self.ups[i][0](x)
             residual = None
             for j in range(self.num_kernels):
+                if should_abort is not None and should_abort():
+                    raise InterruptedError("H3 audio VAE decode cancelled")
                 block = self.resblocks[i * self.num_kernels + j](x)
                 residual = block if residual is None else residual + block
+                if on_progress is not None:
+                    on_progress(i + 1, j + 1)
             x = residual / self.num_kernels
         x = self.activation_post(x)
         return self.conv_post(x).clamp(-1.0, 1.0)
@@ -221,7 +232,12 @@ class H3AudioVAEDecoder:
         self.decoder.eval()
 
     @torch.no_grad()
-    def decode(self, audio_latents: torch.Tensor) -> torch.Tensor:
+    def decode(
+        self,
+        audio_latents: torch.Tensor,
+        on_progress: Callable[[int, int, int], None] | None = None,
+        should_abort: Callable[[], bool] | None = None,
+    ) -> torch.Tensor:
         """Decode normalized [2,32,T] latents to [1,2,T*800] float32 waveform."""
         if audio_latents.ndim != 3 or audio_latents.shape[0] != 2 or audio_latents.shape[1] != 32:
             raise ValueError("audio latents must have shape [2,32,num_audio_latents]")
@@ -229,8 +245,13 @@ class H3AudioVAEDecoder:
         z = z * self.latents_std + self.latents_mean
         channels = []
         for channel in range(2):
+            if should_abort is not None and should_abort():
+                raise InterruptedError("H3 audio VAE decode cancelled")
             hidden = self.dec_in_proj(z[channel:channel + 1])
-            waveform = self.decoder(hidden)
+            progress = None if on_progress is None else (
+                lambda stage, block, ch=channel: on_progress(ch, stage, block)
+            )
+            waveform = self.decoder(hidden, on_progress=progress, should_abort=should_abort)
             channels.append(waveform[0, 0].float().cpu())
             del hidden, waveform
         lengths = {int(x.numel()) for x in channels}
