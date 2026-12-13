@@ -203,7 +203,7 @@ def api_generate():
             seed = secrets.randbelow(2**31)
         if trim < 1:
             raise ValueError("Working-set trim interval must be positive.")
-        video_decoder = request.form.get("video_decoder", "hyperflow")
+        video_decoder = request.form.get("video_decoder", "minimax")
         if video_decoder not in ("hyperflow", "minimax"):
             raise ValueError("Invalid video decoder.")
         attention = request.form.get("attention", "sdpa")
@@ -312,7 +312,7 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="field"><label for="update_form">Update mode</label><select id="update_form" name="update_form"><option value="blend" selected>Blend · default</option><option value="velocity">Velocity</option></select></div>
 </div>
 <div class="field"><label for="trim_interval">Working-set trim interval <span class="hint">Completed blocks</span></label><input id="trim_interval" name="trim_interval" type="number" min="1" max="47" value="7"></div>
-<div class="field"><label for="video_decoder">Video decoder</label><select id="video_decoder" name="video_decoder"><option value="hyperflow" selected>HyperFlow · current</option><option value="minimax">MiniMax-H3 · native 3-axis RoPE</option></select><div class="hint">Both use the same video VAE checkpoint.</div></div>
+<div class="field"><label for="video_decoder">Video decoder</label><select id="video_decoder" name="video_decoder"><option value="hyperflow">HyperFlow</option><option value="minimax" selected>MiniMax-H3</option></select><div class="hint">Both use the same video VAE checkpoint.</div></div>
 <label class="checkrow"><input type="checkbox" name="stochastic"> Enable stochastic sampling <span class="hint">Blend mode only</span></label>
 <div class="field"><label for="filename">Output filename <span class="hint">Saved in /videos</span></label><input id="filename" name="filename" type="text" placeholder="h3_preview.mp4"></div>
 <div class="actions"><button class="btn primary" id="generate" type="submit">Generate video <span aria-hidden="true">↗</span></button><button class="btn danger" id="cancel" type="button" disabled>Cancel</button></div>
@@ -336,12 +336,13 @@ function render(s){
  const active=s.active_block?(' · running '+s.active_block+'/'+(s.total||0)) : '';
  $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' blocks complete'+active;
  $('generate').disabled=running;$('cancel').disabled=!running;
- if(s.status==='complete'&&s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block'}
+ if(s.status==='complete'&&s.output){if($('player').dataset.output!==s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').dataset.output=s.output}$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block'}
  if(s.status==='failed'||s.status==='cancelled'){$('openfile').style.display='none'}
  if(s.status==='running')$('openfile').style.display='none';
+ if(!running&&(s.status==='complete'||s.status==='failed'||s.status==='cancelled')&&poll){clearInterval(poll);poll=null}
 }
 async function refresh(){try{const r=await fetch('/api/status');render(await r.json())}catch(e){}}
-$('form').addEventListener('submit',async e=>{e.preventDefault();$('player').hidden=true;$('placeholder').hidden=false;$('openfile').style.display='none';
+$('form').addEventListener('submit',async e=>{e.preventDefault();$('player').pause();$('player').removeAttribute('src');$('player').dataset.output='';$('player').load();$('player').hidden=true;$('placeholder').hidden=false;$('openfile').style.display='none';
  const b=$('generate');b.disabled=true;try{const r=await fetch('/api/generate',{method:'POST',body:new FormData($('form'))});const data=await r.json();if(!r.ok)throw new Error(data.error||'Could not start generation.');await refresh();if(!poll)poll=setInterval(refresh,1000)}catch(err){$('message').textContent=err.message;b.disabled=false}});
 $('cancel').addEventListener('click',async()=>{try{const r=await fetch('/api/cancel',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.error);$('message').textContent='Cancellation requested.'}catch(e){$('message').textContent=e.message}});
 refresh();poll=setInterval(refresh,1000);
