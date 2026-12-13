@@ -92,9 +92,13 @@ def generate_h3_fl2va(
         image=image, last_image=last_image, width=width, height=height
     )
     if isinstance(text_conditioner, H3TextConditioner):
-        captured = text_conditioner.encode(prompt, keyframes=keyframes)
+        captured = text_conditioner.encode(
+            prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
+        )
     elif keyframes:
-        captured = text_conditioner(prompt, keyframes=keyframes)
+        captured = text_conditioner(
+            prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
+        )
     else:
         captured = text_conditioner(prompt)
     del text_conditioner
