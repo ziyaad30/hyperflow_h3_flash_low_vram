@@ -762,3 +762,16 @@ These rules are instructions to the assistant working on this repository. They a
 - Validate the actual composition for `blocks.10.attn.q_proj.down.weight` `[512,5376]` followed by `blocks.10.attn.q_proj.up.weight` `[7168,512]`.
 - Both Triton GEMMs execute sequentially with the intermediate rank-512 activation retained on GPU. Compare the final output against sequential PyTorch `F.linear` using independently GGUF-dequantized reference weights.
 - Five warmed end-to-end repeats; report combined time, final-output max absolute error/RMSE and peak allocated VRAM. Acceptance tolerance: `2e-4` max absolute error.
+
+
+## Stage 49 — sequential Q4_K factorised Q-projection down+up at 16,384 tokens: PASS
+
+- Full composition `[16384,5376] → [16384,512] → [16384,7168]` passed on GTX 1650 (SM75), with the intermediate rank-512 activation retained on GPU.
+- Compared final Triton output against sequential PyTorch `F.linear` using GGUF-dequantized down/up weights.
+- Max absolute error `2.4795532e-5`; RMSE `1.2890121e-6`; median warmed end-to-end time `2.653491 s`; peak allocated VRAM `1603.45 MiB`.
+- Passed the `2e-4` tolerance. This validates sequential composition in addition to the individual Q-down and Q-up GEMM tests.
+
+## Stage 50 — sequential Q4_K factorised K-projection down+up at 16,384 tokens: AWAITING TEST
+
+- Validate `blocks.10.attn.k_proj.down.weight` `[256,5376]` followed by `blocks.10.attn.k_proj.up.weight` `[7168,256]`.
+- Keep the rank-256 intermediate on GPU; compare final output with sequential PyTorch `F.linear` using GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` max-error tolerance.
