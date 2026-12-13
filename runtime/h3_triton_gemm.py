@@ -41,7 +41,7 @@ def _q4k_linear(
         qb = tl.load(RAW + base + 16 + group * 32 + (within % 32))
         q = tl.where(within < 32, qb & 15, qb >> 4)
         w = d * ds.to(tl.float32) * q.to(tl.float32) - dm * ms.to(tl.float32)
-        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
+        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0).to(tl.float32)
         acc += tl.sum(xv * w[None, :], axis=1)
     tl.store(Y + mi * OUT_N + ROW_START + ni, acc, mi < M)
 
@@ -74,7 +74,7 @@ def _q6k_linear(
         db = tl.load(RAW + base + 208).to(tl.uint16) | (tl.load(RAW + base + 209).to(tl.uint16) << 8)
         d = tl.cast(db, tl.float16, bitcast=True).to(tl.float32)
         w = d * scale.to(tl.float32) * quant.to(tl.float32)
-        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
+        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0).to(tl.float32)
         acc += tl.sum(xv * w[None, :], axis=1)
     tl.store(Y + mi * OUT_N + ROW_START + ni, acc, mi < M)
 
@@ -97,7 +97,9 @@ def triton_linear(
     if isinstance(tile_rows, bool) or int(tile_rows) <= 0:
         raise ValueError("tile_rows must be a positive integer")
 
-    m = x.reshape(-1, cols).to(torch.float32).contiguous()
+    # Preserve native activation dtype (normally BF16); cast only the loaded
+    # values inside Triton instead of allocating a full FP32 activation copy.
+    m = x.reshape(-1, cols).contiguous()
     raw_matrix = np.asarray(ref.tensor.data, dtype=np.uint8).reshape(rows, -1)
     expected_row_bytes = (cols // 256) * block_bytes
     if raw_matrix.shape != (rows, expected_row_bytes):
