@@ -1087,3 +1087,12 @@ The complete real-weight block-10 path passed at 4096 tokens on the GTX 1650. Ou
 ### Stage 83 — all-block factor map: AWAITING TEST
 
 `debug/83_all_block_factor_map.py` inventories each block's factorized projection ranks and quant types, grouping blocks with identical signatures. Its compact output will guide a generic block loader and representative cross-block forward validation.
+
+
+### Stage 83 — all-block factor map: PASS
+
+The actual GGUF contains 47 indexed block namespaces (0–46). Factorized projection signatures vary substantially: block 1 uses Q6_K factors; blocks 2–20 have varied Q4_K/Q6_K ranks; block 10 is not representative of the whole stack. Block 46 exposes only an `mlp.fc2` factor pair in this inventory. Twenty-nine namespaces returned an empty factor signature, including 0, 3, 5, 18, 21–45. This does **not** establish that those blocks are dropped or identities: Stage 83 only records factor pairs and a small allowlist of non-factor tensors, so it may have omitted ordinary/fused tensor names. Do not infer block execution or dropped-block mapping from this result.
+
+### Stage 84 — raw tensor inventory: AWAITING TEST
+
+`debug/84_raw_block_tensor_inventory.py` reports tensor counts/types for all 47 block namespaces and full tensor names/shapes/types for representative factor-bearing and factor-empty blocks (0, 1, 2, 3, 4, 10, 18, 19, 46). This resolves whether empty factor signatures mean identity/dropped blocks, alternate tensor naming, or a different block structure before building a generic loader.
