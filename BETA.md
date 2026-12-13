@@ -312,3 +312,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 - Test the complete Q path at 16,384 tokens: input `[16384,5376]` → down/rank `[16384,512]` → up/output `[16384,7168]`.
 - Both quantized Triton GEMMs run sequentially; final output is compared against sequential PyTorch `F.linear` with GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` maximum-error tolerance.
+
+
+### Stage 49 — sequential factorised Q down+up composition: PASS
+
+- Q path `[16384,5376] → [16384,512] → [16384,7168]` passed: max abs error `2.4795532e-5`, RMSE `1.2890121e-6`, median combined kernel time `2.653491 s`, peak VRAM `1603.45 MiB`.
+- The intermediate remains on GPU; final output matches sequential PyTorch reference within `2e-4`.
+
+### Stage 50 — sequential factorised K down+up composition: AWAITING TEST
+
+- Test K path `[16384,5376] → [16384,256] → [16384,7168]`, retaining the rank-256 intermediate on GPU and comparing against sequential PyTorch reference.
