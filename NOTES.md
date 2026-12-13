@@ -1120,3 +1120,6 @@ The complete fused block-0 path passed on the GTX 1650 at 128 tokens. Real Q6_K 
 ### Stage 86 — hybrid block-46 integrated forward: AWAITING TEST
 
 `debug/86_block46_hybrid_integrated_forward.py` exercises block 46's real Q6_K fused QKV, attention output and FC1 together with its Q6_K factorized FC2 (rank 3072). This checks mixed projection dispatch within one actual block; it does not infer numerical parity against the upstream full model.
+
+
+Stage 86 first run exposed an incorrect FC2-down input dimension in the diagnostic: the actual factorized FC2 maps the MLP inner width 14336 to rank 3072, then rank 3072 to hidden width 5376. The first attempt incorrectly used hidden width 5376 as FC2-down input, so its raw-byte validation correctly rejected the tensor. Corrected Stage 86 now validates down as `[3072,14336]` and up as `[5376,3072]`; result remains awaiting rerun.
