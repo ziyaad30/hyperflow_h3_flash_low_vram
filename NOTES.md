@@ -974,3 +974,12 @@ These rules are instructions to the assistant working on this repository. They a
 ### Stage 71 — query-tiled reduction attention at 8,192 tokens: AWAITING TEST
 
 - Added `debug/71_triton_query_tiled_reduction_attention_8192_tokens.py`. Same validated kernel, 4x16 tiles, and three timed repeats; only sequence length changes to 8,192.
+
+
+### Stage 71 — query-tiled reduction attention at 8,192 tokens: PASS
+
+- GTX 1650 / SM75, 8,192 tokens, query tile 4 and key tile 16: max error `7.74860e-7`, RMSE `3.23503e-8`, median `13.3182 s`. Numerical agreement with PyTorch SDPA remains excellent. Doubling tokens from 4,096 increased runtime by approximately 4.06x, consistent with quadratic attention scaling.
+
+### Stage 72 — query-tiled reduction attention at 16,384 tokens: AWAITING TEST
+
+- Added `debug/72_triton_query_tiled_reduction_attention_16384_tokens.py`. Same validated kernel, 4x16 tiles, and three timed repeats; only sequence length changes to 16,384. Expected runtime is materially longer, around 53 seconds based on prior scaling; monitor completion normally.
