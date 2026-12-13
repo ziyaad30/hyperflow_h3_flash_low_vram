@@ -1,270 +1,267 @@
-"""Standalone single-frame LightVAE-Lite spatial encoder for FL2VA keyframes."""
+"""Metadata-driven streaming encoder for H3 LightVAE-Lite keyframes."""
 from __future__ import annotations
-
-import gc
+import gc, json, math
 from collections.abc import Callable
 from pathlib import Path
-
 import numpy as np
 import torch
+from torch import nn
 import torch.nn.functional as F
 from safetensors import safe_open
 
-from runtime.h3_vae_stats import LATENTS_MEAN, LATENTS_STD, PIXEL_MEAN, PIXEL_STD
+DEFAULT = {
+ "in_channels":3,"latent_channels":24,"block_out_channels":(128,256,256,512,512,1024),
+ "layers_per_block":2,"spatial_downsample_factors":(2,2,2,2,1,1),
+ "temporal_downsample_factors":(1,2,2,1,1,1),"norm_num_groups":32,
+ "norm_eps":1e-6,"spatial_padding_mode":"reflect","tile_size":256,"tile_overlap":64,
+ "latents_mean":(0.858090341091156,-0.9606591463088989,1.0661640167236328,-0.5090325474739075,
+ -0.2727581858634949,-1.3675414323806763,-0.2553254961967468,-0.26907554268836975,
+ -0.5376840829849243,-0.0464097298681736,0.6657370328903198,0.19690127670764923,
+ -0.5460608005523682,-0.4035342037677765,-0.23683024942874908,0.25928452610969543,
+ -0.30133944749832153,0.211341992020607,-1.1206848621368408,0.3581933379173279,
+ -0.04225143790245056,0.2604829967021942,0.22864092886447906,0.7056031823158264),
+ "latents_std":(1.2223774194717407,1.2767263650894165,1.6831774711608887,1.7549455165863037,
+ 1.5636216402053833,2.194143533706665,0.9653137922286987,1.0569885969161987,
+ 0.841948926448822,0.7729952931404114,1.8955937623977661,0.946841835975647,
+ 0.7996809482574463,0.44988900423049927,0.7197399735450745,0.6936293244361877,
+ 2.961095094680786,2.7694199085235596,3.0496184825897217,2.1088054180145264,
+ 3.276226282119751,3.1627357006073,2.2816812992095947,2.6127843856811523)
+}
+PIXEL_MEAN=(0.485,0.456,0.406)
+PIXEL_STD=(0.229,0.224,0.225)
+
+
+class _CausalConv3d(nn.Conv3d):
+ def __init__(self,ic,oc,kernel,stride=1,spatial_padding=0,temporal_padding=0,padding_mode="reflect"):
+  super().__init__(ic,oc,kernel_size=kernel,stride=stride,padding=0)
+  self.spatial_padding=spatial_padding; self.temporal_padding=temporal_padding; self.padding_mode=padding_mode
+ def forward(self,x):
+  pad=(self.spatial_padding,)*4 if isinstance(self.spatial_padding,int) else self.spatial_padding
+  if any(pad): x=F.pad(x,(*pad,0,0),mode=self.padding_mode)
+  if self.temporal_padding: x=F.pad(x,(0,0,0,0,self.temporal_padding,0),mode="constant")
+  return F.conv3d(x,self.weight,self.bias,stride=self.stride,padding=0,dilation=self.dilation)
+
+
+class _FrameGroupNorm(nn.GroupNorm):
+ def forward(self,x):
+  b,c,t,h,w=x.shape
+  x=x.permute(0,2,1,3,4).contiguous().view(b*t,c,1,h,w)
+  with torch.autocast(device_type=x.device.type,enabled=False):
+   weight=self.weight.to(x.dtype) if self.weight is not None else None
+   bias=self.bias.to(x.dtype) if self.bias is not None else None
+   x=F.group_norm(x,self.num_groups,weight,bias,self.eps)
+  return x.view(b,t,c,h,w).permute(0,2,1,3,4).contiguous()
+
+
+class _Resnet(nn.Module):
+ def __init__(self,ic,oc,groups,eps,padding_mode):
+  super().__init__()
+  self.norm1=_FrameGroupNorm(groups,ic,eps=eps,affine=True)
+  self.conv1=_CausalConv3d(ic,oc,3,spatial_padding=1,temporal_padding=2,padding_mode=padding_mode)
+  self.norm2=_FrameGroupNorm(groups,oc,eps=eps,affine=True)
+  self.conv2=_CausalConv3d(oc,oc,3,spatial_padding=1,temporal_padding=2,padding_mode=padding_mode)
+  self.conv_shortcut=_CausalConv3d(ic,oc,1) if ic!=oc else None
+ def forward(self,x):
+  residual=x
+  h=self.conv1(F.silu(self.norm1(x)))
+  h=self.conv2(F.silu(self.norm2(h)))
+  if self.conv_shortcut is not None: residual=self.conv_shortcut(residual)
+  return residual+h
+
+
+class _Shortcut(nn.Module):
+ def __init__(self,block):
+  super().__init__(); self.conv_shortcut=block.conv_shortcut
+ def forward(self,x): return x if self.conv_shortcut is None else self.conv_shortcut(x)
+
+
+class _Downsample(nn.Module):
+ def __init__(self,c,ts,ss,padding_mode):
+  super().__init__()
+  self.conv=_CausalConv3d(c,c,3,stride=(ts,ss,ss),
+   spatial_padding=(0,1,0,1) if ss==2 else 0,temporal_padding=2,padding_mode=padding_mode)
+ def forward(self,x): return self.conv(x)
+
+
+class _DownBlock(nn.Module):
+ def __init__(self,ic,oc,layers,ts,ss,groups,eps,padding_mode):
+  super().__init__()
+  self.resnets=nn.ModuleList([_Resnet(ic if i==0 else oc,oc,groups,eps,padding_mode) for i in range(layers)])
+  self.downsamplers=nn.ModuleList([_Downsample(oc,ts,ss,padding_mode)]) if ts*ss>1 else None
+ def forward(self,x):
+  for layer in self.resnets: x=layer(x)
+  if self.downsamplers is not None:
+   for layer in self.downsamplers: x=layer(x)
+  return x
+
+
+class _Encoder(nn.Module):
+ def __init__(self,cfg):
+  super().__init__()
+  ch=tuple(cfg["block_out_channels"]); g=cfg["norm_num_groups"]; e=cfg["norm_eps"]; pm=cfg["spatial_padding_mode"]
+  self.conv_in=_CausalConv3d(cfg["in_channels"],ch[0],3,spatial_padding=1,temporal_padding=2,padding_mode=pm)
+  ins=(ch[0],)+ch[:-1]
+  self.down_blocks=nn.ModuleList([
+   _DownBlock(ins[i],ch[i],cfg["layers_per_block"],cfg["temporal_downsample_factors"][i],
+              cfg["spatial_downsample_factors"][i],g,e,pm) for i in range(len(ch))
+  ])
+  self.norm_out=_FrameGroupNorm(g,ch[-1],eps=e,affine=True)
+  self.conv_out=_CausalConv3d(ch[-1],cfg["latent_channels"]*2,3,spatial_padding=1,
+                               temporal_padding=2,padding_mode=pm)
+
+
+class _Model(nn.Module):
+ def __init__(self,cfg):
+  super().__init__(); self.config=cfg; self.latent_channels=cfg["latent_channels"]
+  self.encoder=_Encoder(cfg)
+  self.quant_conv=nn.Conv3d(self.latent_channels*2,self.latent_channels*2,1)
+  self.register_buffer("latents_mean",torch.tensor(cfg["latents_mean"],dtype=torch.float32))
+  self.register_buffer("latents_std",torch.tensor(cfg["latents_std"],dtype=torch.float32))
+  kept=cfg.get("kept_residual_indices")
+  if kept is None: raise ValueError("H3 encoder checkpoint lacks kept_residual_indices metadata")
+  depth=sum(len(stage.resnets) for stage in self.encoder.down_blocks)
+  if kept!=sorted(set(kept)) or any(i<0 or i>=depth for i in kept):
+   raise ValueError("invalid H3 encoder kept_residual_indices")
+  index=0
+  for stage in self.encoder.down_blocks:
+   for local,block in enumerate(stage.resnets):
+    if index not in kept: stage.resnets[local]=_Shortcut(block)
+    index+=1
+ def _apply(self,fn,recurse=True):
+  mean,std=self.latents_mean,self.latents_std
+  super()._apply(fn,recurse)
+  self.latents_mean=mean.to(device=self.latents_mean.device)
+  self.latents_std=std.to(device=self.latents_std.device)
+  return self
+
+
+def _config(metadata):
+ if not metadata or "architecture" not in metadata: raise ValueError("H3 encoder checkpoint lacks architecture metadata")
+ arch=json.loads(metadata["architecture"])
+ cfg=dict(DEFAULT); cfg.update(arch.get("teacher_config",arch))
+ cfg["kept_residual_indices"]=arch.get("kept_residual_indices",cfg.get("kept_residual_indices"))
+ cfg["tile_size"]=arch.get("tile_sample_min_height",cfg.get("tile_size",256))
+ cfg["tile_overlap"]=arch.get("tile_sample_min_overlap_height",cfg.get("tile_overlap",64))
+ if math.prod(cfg["spatial_downsample_factors"])!=16: raise ValueError("H3 encoder spatial compression must be 16")
+ if len(cfg["latents_mean"])!=cfg["latent_channels"] or len(cfg["latents_std"])!=cfg["latent_channels"]:
+  raise ValueError("H3 encoder latent statistics mismatch")
+ return cfg
+
+
+def _split_tiles(length,size,overlap):
+ if size<32 or size%32 or overlap<0 or overlap%16 or overlap>=size:
+  raise ValueError("H3 encoder tile size must be /32 and overlap /16")
+ if length<=size: return [slice(0,length//16)],[]
+ count=math.ceil(length/size)
+ while count*size-(count-1)*overlap<length: count+=1
+ overlaps=[overlap]*(count-1); excess=count*size-sum(overlaps)-length
+ for i in range(excess//16): overlaps[i%(count-1)]+=16
+ starts=[0]
+ for extent in overlaps: starts.append(starts[-1]+size-extent)
+ return [slice(s//16,(s+size)//16) for s in starts],overlaps
+
+
+def _blend(a,b,n,dim):
+ n=min(n,a.shape[dim],b.shape[dim])
+ if n<=0:return b
+ shape=[1]*b.ndim;shape[dim]=n
+ alpha=(torch.arange(n,device=b.device,dtype=b.dtype)/n).view(shape)
+ mixed=a.narrow(dim,a.shape[dim]-n,n)*(1-alpha)+b.narrow(dim,0,n)*alpha
+ return torch.cat((mixed,b.narrow(dim,n,b.shape[dim]-n)),dim=dim)
+
+
+def _stitch(rows,yo,xo):
+ result=[]
+ for i,row in enumerate(rows):
+  tiles=[]
+  for j,tile in enumerate(row):
+   if i: tile=_blend(rows[i-1][j],tile,yo[i-1],-2)
+   if j: tile=_blend(row[j-1],tile,xo[j-1],-1)
+   if i<len(rows)-1 and yo[i]: tile=tile[...,:-yo[i],:]
+   if j<len(row)-1 and xo[j]: tile=tile[...,:,:-xo[j]]
+   tiles.append(tile)
+  result.append(torch.cat(tiles,dim=-1))
+ return torch.cat(result,dim=-2)
 
 
 class H3LightVAELiteVideoEncoder:
-    """Encode one RGB keyframe into normalized [1,24,1,H/16,W/16] conditioning latents."""
+ """Dedicated-checkpoint, one-module-at-a-time FP16 keyframe encoder."""
+ def __init__(self,checkpoint_path,*,device="cuda",dtype=torch.float16,tile_size=128,
+              tile_overlap=64,posterior_mode="sample",encode_seed=42):
+  self.path=Path(checkpoint_path); self.device=torch.device(device); self.dtype=dtype
+  self.posterior_mode=posterior_mode; self.encode_seed=int(encode_seed)
+  if posterior_mode not in ("sample","mean"): raise ValueError("posterior_mode must be sample or mean")
+  if not self.path.is_file(): raise FileNotFoundError(f"H3 keyframe encoder checkpoint not found: {self.path}")
+  with safe_open(str(self.path),framework="pt",device="cpu") as f:
+   cfg=_config(f.metadata() or {})
+   with torch.device("meta"): self.model=_Model(cfg)
+   state={"latents_mean":torch.tensor(cfg["latents_mean"],dtype=torch.float32),
+          "latents_std":torch.tensor(cfg["latents_std"],dtype=torch.float32)}
+   for key in f.keys():
+    if key.startswith(("encoder.","quant_conv.")): state[key]=f.get_tensor(key)
+   self.model.load_state_dict(state,strict=True,assign=True)
+  self.model.eval().requires_grad_(False).to(device="cpu",dtype=self.dtype)
+  self.tile_size=int(tile_size);self.tile_overlap=int(tile_overlap)
+  _split_tiles(32,self.tile_size,self.tile_overlap)
 
-    _CH = 128
-    _CH_MULT = (1, 2, 2, 4, 4, 8)
-    _SPACE_DOWN = (2, 2, 2, 2, 1, 1)
-    _TIME_DOWN = (1, 2, 2, 1, 1, 1)
-    _NUM_RES_BLOCKS = 2
-    _ENCODE_SEED = 42
+ @torch.no_grad()
+ def _encode_clip(self,video,tile_index,on_progress,should_abort):
+  mean=video.new_tensor(PIXEL_MEAN).view(1,3,1,1,1);std=video.new_tensor(PIXEL_STD).view(1,3,1,1,1)
+  x=(((video+1.0)/2.0-mean)/std).to(device=self.device,dtype=self.dtype)
+  enc=self.model.encoder
+  enc.conv_in.to(device=self.device,dtype=self.dtype);x=enc.conv_in(x);enc.conv_in.to(device="cpu")
+  for si,stage in enumerate(enc.down_blocks):
+   for ri,resnet in enumerate(stage.resnets):
+    if should_abort is not None and should_abort(): raise InterruptedError("H3 keyframe encoding cancelled")
+    resnet.to(device=self.device,dtype=self.dtype);x=resnet(x);resnet.to(device="cpu")
+    if on_progress is not None:on_progress(tile_index,si+1,ri+1)
+   if stage.downsamplers is not None:
+    for down in stage.downsamplers:
+     if should_abort is not None and should_abort(): raise InterruptedError("H3 keyframe encoding cancelled")
+     down.to(device=self.device,dtype=self.dtype);x=down(x);down.to(device="cpu")
+  enc.norm_out.to(device=self.device,dtype=self.dtype);x=F.silu(enc.norm_out(x));enc.norm_out.to(device="cpu")
+  enc.conv_out.to(device=self.device,dtype=self.dtype);x=enc.conv_out(x);enc.conv_out.to(device="cpu")
+  self.model.quant_conv.to(device=self.device,dtype=self.dtype);moments=self.model.quant_conv(x);self.model.quant_conv.to(device="cpu")
+  return moments.float().cpu()
 
-    def __init__(
-        self,
-        checkpoint_path: str | Path,
-        *,
-        device: str | torch.device = "cuda",
-        tile_size: int = 256,
-        tile_overlap_min: int = 64,
-        encode_seed: int = 42,
-    ):
-        self.path = str(checkpoint_path)
-        self.device = torch.device(device)
-        self.tile_size = int(tile_size)
-        self.tile_overlap_min = int(tile_overlap_min)
-        self.encode_seed = int(encode_seed)
-        if self.tile_size <= 0 or self.tile_overlap_min < 0 or self.tile_size % 16 or self.tile_overlap_min % 16:
-            raise ValueError("invalid VAE encoder tile geometry")
-        self.weights: dict[str, torch.Tensor] = {}
-        with safe_open(self.path, framework="pt", device="cpu") as f:
-            for key in f.keys():
-                if key.startswith("encoder.") or key.startswith("quant_conv."):
-                    value = f.get_tensor(key)
-                    if value.dtype not in (torch.float16, torch.bfloat16, torch.float32):
-                        raise TypeError(f"unsupported LightVAE-Lite encoder tensor dtype for {key}: {value.dtype}")
-                    self.weights[key] = value.to(device=self.device, dtype=torch.float32)
-        required = (
-            "encoder.conv_in.weight", "encoder.conv_in.bias",
-            "encoder.norm_out.weight", "encoder.norm_out.bias",
-            "encoder.conv_out.weight", "encoder.conv_out.bias",
-            "quant_conv.weight", "quant_conv.bias",
-        )
-        missing = [key for key in required if key not in self.weights]
-        if missing:
-            raise KeyError("LightVAE-Lite checkpoint is missing encoder tensors: " + ", ".join(missing[:6]))
-        self._block_mid = [self._CH * mult for mult in self._CH_MULT]
-        self._block_in = [self._block_mid[0]] + self._block_mid[:-1]
-        self._block_out = list(self._block_mid)
-        if self.weights["encoder.conv_in.weight"].shape[0] != self._block_in[0]:
-            raise ValueError("unexpected LightVAE-Lite encoder input width")
-        if self.weights["quant_conv.weight"].shape[0] != 48:
-            raise ValueError("LightVAE-Lite quant_conv must return 48 posterior channels")
+ @torch.no_grad()
+ def encode_condition(self,image,*,on_progress=None,should_abort=None):
+  if hasattr(image,"convert"): image=image.convert("RGB")
+  pixels=np.asarray(image)
+  if pixels.ndim!=3 or pixels.shape[-1]!=3: raise ValueError("H3 keyframe must be RGB")
+  if pixels.dtype!=np.uint8:
+   if np.issubdtype(pixels.dtype,np.floating):pixels=np.clip(pixels,0,1)*255
+   pixels=np.clip(pixels,0,255).astype(np.uint8)
+  h,w=pixels.shape[:2]
+  if h%16 or w%16:raise ValueError("H3 keyframe dimensions must be divisible by 16")
+  x=torch.from_numpy(np.ascontiguousarray(pixels)).permute(2,0,1).unsqueeze(0).unsqueeze(2).float()/127.5-1
+  yt,yo=_split_tiles(h,self.tile_size,self.tile_overlap);xt,xo=_split_tiles(w,self.tile_size,self.tile_overlap)
+  rows=[];tile_id=0
+  for ys in yt:
+   row=[]
+   for xs in xt:
+    if should_abort is not None and should_abort():raise InterruptedError("H3 keyframe encoding cancelled")
+    tile_id+=1
+    crop=x[:,:,:,ys.start*16:ys.stop*16,xs.start*16:xs.stop*16]
+    moments=self._encode_clip(crop,tile_id,on_progress,should_abort)
+    expected=(1,48,1,ys.stop-ys.start,xs.stop-xs.start)
+    if tuple(moments.shape)!=expected:raise RuntimeError(f"keyframe moments {tuple(moments.shape)} != {expected}")
+    row.append(moments)
+   rows.append(row)
+  moments=_stitch(rows,[v//16 for v in yo],[v//16 for v in xo])
+  expected=(1,48,1,h//16,w//16)
+  if tuple(moments.shape)!=expected:raise RuntimeError(f"stitched moments {tuple(moments.shape)} != {expected}")
+  mean,logvar=moments[:,:24].float(),moments[:,24:].float()
+  if self.posterior_mode=="sample":
+   gen=torch.Generator(device="cpu").manual_seed(self.encode_seed)
+   noise=torch.randn(mean.shape,generator=gen,dtype=torch.float32)
+   latents=(mean+torch.exp(0.5*logvar.clamp(-30,20))*noise).to(torch.float16).float()
+  else:latents=mean
+  lm=self.model.latents_mean.float().view(1,24,1,1,1);ls=self.model.latents_std.float().view(1,24,1,1,1)
+  latents=(latents.cpu()-lm.cpu())/ls.cpu()
+  if not torch.isfinite(latents).all():raise FloatingPointError("H3 keyframe encoder returned non-finite latents")
+  return latents.contiguous()
 
-    def _weight(self, name: str) -> torch.Tensor:
-        try:
-            return self.weights[name]
-        except KeyError as exc:
-            raise KeyError(f"LightVAE-Lite encoder tensor not found: {name}") from exc
-
-    def _conv(
-        self,
-        x: torch.Tensor,
-        prefix: str,
-        *,
-        stride: int = 1,
-        pad: tuple[int, int, int, int] = (0, 0, 0, 0),
-    ) -> torch.Tensor:
-        weight = self._weight(prefix + ".weight")
-        if weight.ndim == 5:
-            # CausalConv3d with a one-frame input has no past frames: only the current (last) temporal tap remains.
-            weight = weight[:, :, -1]
-        elif weight.ndim != 4:
-            raise ValueError(f"{prefix}: expected Conv3d/Conv2d weight, got {tuple(weight.shape)}")
-        bias = self.weights.get(prefix + ".bias")
-        if any(pad):
-            x = F.pad(x, pad, mode="reflect")
-        return F.conv2d(x, weight, bias, stride=stride)
-
-    def _group_norm(self, x: torch.Tensor, prefix: str) -> torch.Tensor:
-        return F.group_norm(
-            x,
-            num_groups=32,
-            weight=self._weight(prefix + ".weight"),
-            bias=self._weight(prefix + ".bias"),
-            eps=1e-6,
-        )
-
-    def _resnet_block(
-        self,
-        x: torch.Tensor,
-        prefix: str,
-        in_channels: int,
-        out_channels: int,
-    ) -> torch.Tensor:
-        if prefix + ".norm1.weight" not in self.weights:
-            if in_channels == out_channels:
-                return x
-            return self._conv(x, prefix + ".nin_shortcut")
-
-        residual = x
-        h = F.silu(self._group_norm(x, prefix + ".norm1"))
-        h = self._conv(h, prefix + ".conv1", pad=(1, 1, 1, 1))
-        if in_channels != out_channels:
-            residual = self._conv(x, prefix + ".nin_shortcut")
-        h = F.silu(self._group_norm(h, prefix + ".norm2"))
-        h = self._conv(h, prefix + ".conv2", pad=(1, 1, 1, 1))
-        return h + residual
-
-    def _encode_tile(
-        self,
-        pixels: torch.Tensor,
-        on_progress: Callable[[int, int], None] | None = None,
-        should_abort: Callable[[], bool] | None = None,
-    ) -> torch.Tensor:
-        x = pixels.to(device=self.device, dtype=torch.float32)
-        h = self._conv(x, "encoder.conv_in", pad=(1, 1, 1, 1))
-        for level, (mid, in_ch) in enumerate(zip(self._block_mid, self._block_in)):
-            for block in range(self._NUM_RES_BLOCKS):
-                if should_abort is not None and should_abort():
-                    raise InterruptedError("H3 keyframe VAE encoding cancelled")
-                block_in = in_ch if block == 0 else mid
-                h = self._resnet_block(
-                    h, f"encoder.down.{level}.block.{block}", block_in, mid
-                )
-                if on_progress is not None:
-                    on_progress(level + 1, block + 1)
-            if self._SPACE_DOWN[level] * self._TIME_DOWN[level] > 1:
-                h = self._conv(
-                    h,
-                    f"encoder.down.{level}.downsample.conv",
-                    stride=self._SPACE_DOWN[level],
-                    pad=(0, 1, 0, 1),
-                )
-        h = F.silu(self._group_norm(h, "encoder.norm_out"))
-        h = self._conv(h, "encoder.conv_out", pad=(1, 1, 1, 1))
-        h = self._conv(h, "quant_conv")
-        return h.unsqueeze(2).cpu()
-
-    def _split_tiles(self, input_len: int):
-        if self.tile_size >= input_len:
-            return [0], [input_len], []
-        count = int(np.ceil(input_len / self.tile_size))
-        while True:
-            overlaps = [self.tile_overlap_min] * (count - 1)
-            remaining = self.tile_size * count - sum(overlaps) - input_len
-            if remaining >= 0:
-                break
-            count += 1
-        remaining_units = remaining // 16
-        for index in range(remaining_units):
-            overlaps[index % (count - 1)] += 16
-        starts = [0]
-        for index in range(count - 1):
-            starts.append(starts[-1] + self.tile_size - overlaps[index])
-        return starts, [self.tile_size] * count, overlaps
-
-    @staticmethod
-    def _blend(a: torch.Tensor, b: torch.Tensor, extent: int, dim: int) -> torch.Tensor:
-        extent = min(a.shape[dim], b.shape[dim], extent)
-        if extent <= 0:
-            return b
-        positions = torch.arange(extent, device=b.device, dtype=b.dtype)
-        wa, wb = 1 - positions / extent, positions / extent
-        shape = [1] * a.ndim
-        shape[dim] = extent
-        wa, wb = wa.view(shape), wb.view(shape)
-        sa, sb = [slice(None)] * a.ndim, [slice(None)] * b.ndim
-        sa[dim], sb[dim] = slice(-extent, None), slice(0, extent)
-        blended = a[tuple(sa)] * wa + b[tuple(sb)] * wb
-        if extent < b.shape[dim]:
-            rest = [slice(None)] * b.ndim
-            rest[dim] = slice(extent, None)
-            return torch.cat((blended, b[tuple(rest)]), dim=dim)
-        return blended
-
-    def _tiled_encode_moments(
-        self,
-        pixels: torch.Tensor,
-        on_progress: Callable[[int, int, int], None] | None,
-        should_abort: Callable[[], bool] | None,
-    ) -> torch.Tensor:
-        height, width = pixels.shape[-2:]
-        y_idx, y_len, y_overlap = self._split_tiles(height)
-        x_idx, x_len, x_overlap = self._split_tiles(width)
-        rows = []
-        total_tiles = len(y_idx) * len(x_idx)
-        tile_number = 0
-        for y0, yh in zip(y_idx, y_len):
-            row = []
-            for x0, xw in zip(x_idx, x_len):
-                if should_abort is not None and should_abort():
-                    raise InterruptedError("H3 keyframe VAE encoding cancelled")
-                tile = pixels[..., y0:y0 + yh, x0:x0 + xw]
-                tile_progress = None if on_progress is None else (
-                    lambda level, block, tile_id=tile_number: on_progress(tile_id + 1, level, block)
-                )
-                row.append(self._encode_tile(tile, tile_progress, should_abort))
-                tile_number += 1
-            rows.append(row)
-
-        latent_y_overlap = [value // 16 for value in y_overlap]
-        latent_x_overlap = [value // 16 for value in x_overlap]
-        result_rows = []
-        for i, row in enumerate(rows):
-            result_row = []
-            for j, tile in enumerate(row):
-                if i > 0:
-                    tile = self._blend(rows[i - 1][j], tile, latent_y_overlap[i - 1], dim=-2)
-                if j > 0:
-                    tile = self._blend(row[j - 1], tile, latent_x_overlap[j - 1], dim=-1)
-                if i < len(rows) - 1 and latent_y_overlap[i] > 0:
-                    tile = tile[..., :-latent_y_overlap[i], :]
-                if j < len(row) - 1 and latent_x_overlap[j] > 0:
-                    tile = tile[..., :, :-latent_x_overlap[j]]
-                result_row.append(tile)
-            result_rows.append(torch.cat(result_row, dim=-1))
-        return torch.cat(result_rows, dim=-2)
-
-    @torch.no_grad()
-    def encode_condition(
-        self,
-        image,
-        *,
-        on_progress: Callable[[int, int, int], None] | None = None,
-        should_abort: Callable[[], bool] | None = None,
-    ) -> torch.Tensor:
-        """Return one normalized [1,24,1,H/16,W/16] keyframe latent on CPU."""
-        if hasattr(image, "convert"):
-            image = image.convert("RGB")
-        pixels = np.asarray(image)
-        if pixels.ndim != 3 or pixels.shape[-1] != 3:
-            raise ValueError("keyframe image must be RGB [height,width,3]")
-        if pixels.dtype != np.uint8:
-            if np.issubdtype(pixels.dtype, np.floating):
-                pixels = np.clip(pixels, 0.0, 1.0) * 255.0
-            pixels = np.clip(pixels, 0, 255).astype(np.uint8)
-        x = torch.from_numpy(np.ascontiguousarray(pixels)).permute(2, 0, 1).unsqueeze(0).float()
-        x = x.unsqueeze(2) / 255.0
-        mean = torch.tensor(PIXEL_MEAN, dtype=torch.float32).view(1, 3, 1, 1, 1)
-        std = torch.tensor(PIXEL_STD, dtype=torch.float32).view(1, 3, 1, 1, 1)
-        x = (x - mean) / std
-        x = x.squeeze(2)
-        moments = self._tiled_encode_moments(x, on_progress, should_abort)
-        posterior_mean, posterior_logvar = moments.float().chunk(2, dim=1)
-        generator = torch.Generator(device="cpu").manual_seed(self.encode_seed)
-        noise = torch.randn(posterior_mean.shape, generator=generator, dtype=torch.float32).to(posterior_mean.device)
-        latents = posterior_mean + torch.exp(0.5 * posterior_logvar.clamp(-30.0, 20.0)) * noise
-        latents = latents.to(torch.float16).float().cpu()
-        latent_mean = torch.tensor(LATENTS_MEAN, dtype=torch.float32).view(1, 24, 1, 1, 1)
-        latent_std = torch.tensor(LATENTS_STD, dtype=torch.float32).view(1, 24, 1, 1, 1)
-        return (latents - latent_mean) / latent_std
-
-    def close(self) -> None:
-        self.weights.clear()
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+ def close(self):
+  self.model.to(device="cpu");del self.model;gc.collect()
+  if torch.cuda.is_available():torch.cuda.empty_cache()
