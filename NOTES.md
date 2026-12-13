@@ -1421,3 +1421,10 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `runtime/h3_streaming_runner.py`: constructs one `H3BlockRuntime`, executes it, and releases it before the next block. This is the concrete memory-bounded callback consumed by Stage 113's orchestrator.
 - Block quantized tensors remain metadata/mmap-backed; shared BF16/F32 block parameters are loaded for the active block only. The top-level weights are loaded separately once.
 - These modules have not yet been run against the local GGUF. Exact suffix and dtype compatibility must be confirmed by the first integrated checkpoint invocation; no generation or RAM improvement is claimed.
+
+
+## Stage 115 — verified FL2VA pruning map
+
+- Confirmed from the official HyperFlow H3 Flash model configuration/documentation that the FL2VA partition has 50 logical transformer layers with logical blocks 6, 21 and 22 dropped; the resulting GGUF stores 47 retained blocks.
+- Added `FL2VA_DROPPED_BLOCKS = (6, 21, 22)` and made it the default mapping for the packed FL2VA forward. Explicit overrides remain possible for other partitions.
+- The 47 compact GGUF indices map in order onto the 47 retained logical positions. This resolves the previous unknown mapping for this FL2VA checkpoint; it does not apply to the separate ref2va partition.
