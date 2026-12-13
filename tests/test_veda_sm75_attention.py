@@ -143,6 +143,8 @@ def load_veda_kernel():
             build_directory=str(build_dir),
             extra_cuda_cflags=[
                 "-O3",
+                "-DUSE_CUDA=1",
+                "-Xcompiler=/Zc:preprocessor",
                 "-gencode=arch=compute_75,code=sm_75",
             ],
             with_cuda=True,
