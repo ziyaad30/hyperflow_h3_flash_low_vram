@@ -1230,3 +1230,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Found that `psapi.EmptyWorkingSet` was called after every seven stored blocks. Windows can evict resident file-backed pages as well as private pages. The observed trim from 706 MiB to 1 MiB is consistent with evicting the resident GGUF mmap pages, forcing later Q4_K/Q6_K projection reads to fault pages back from disk.
 - Added an explicit `WORKING_SET_TRIM_ENABLED` switch and disabled automatic trimming by default. The trim helper and cadence remain available for controlled future use, but the streaming runner will not call `EmptyWorkingSet` unless explicitly enabled.
 - This is a code-level root-cause candidate supported by the trace and implementation, not yet a measured speedup. Validate with the same 39-frame request and compare block timings after the change. No transformer math, quantization, attention, sampler, or schedule changes.
+
+
+### 2026-12-13 — pressure-aware Windows memory priority
+
+- Transformer denoising temporarily requests LOW process memory priority on Windows, allowing the OS to reclaim this process's resident pages earlier during system-wide RAM pressure.
+- The setting is restored after denoising. Forced periodic `EmptyWorkingSet()` remains disabled to avoid indiscriminately evicting mmap-backed GGUF pages.
+- This is not a memory limit; system responsiveness and generation speed still require local validation.
