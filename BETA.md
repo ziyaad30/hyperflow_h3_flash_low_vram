@@ -836,3 +836,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `debug/100_real_gguf_triton_attention_parity.py` for full real block-10 output parity at 256 tokens, including max error, RMSE and VRAM.
 - Upstream source confirms a 50-layer base configuration and configurable `dropped_blocks`, but does not establish the checkpoint's actual dropped list. The GGUF import path preserves tensor names. Exact logical mapping remains unverified pending the shipped config and conversion provenance.
 - Awaiting Stage 100 local execution; no Triton runtime parity or end-to-end FL2VA pass is claimed.
+
+
+## Stage 100 result
+
+- Block 10 at 256 tokens completed with finite Triton output. Full-block SDPA/Triton max absolute error 0.125; RMSE 0.00049246. Peak allocation 142.23 MiB SDPA vs 147.48 MiB Triton.
+- Not yet accepted as final parity: no output-scale normalization was reported and Triton peak was slightly higher. SDPA remains the default/reference.
+- Stage 101 is pushed for 4096-token real block-10 comparison with normalized RMSE and peak-memory reporting.
