@@ -728,3 +728,12 @@ All 47 blocks found; all required shared tensors present. Layout counts: 29 fuse
 ## Stage 90 — checkpoint-wide dispatch census
 
 The supplied rerun confirms 47/47 block namespaces, no missing shared tensors, and four supported layout families (29 fused/dense/dense/dense; 16 fully factorized; one factorized QKV/out/FC1 with dense FC2; one fused QKV/out/FC1 with factorized FC2). Per-block QKV ranks are variable and correctly exposed. A final diagnostic correction changed factorized out/FC1/FC2 rank extraction from the reversed input axis to the rank axis. Rerun Stage 90 once more before freezing the complete dispatch manifest. No model execution result is implied by this inventory.
+
+
+## Stage 90 — final dispatch manifest PASS
+
+All 47 blocks discovered; all required shared tensors present. Four layout families and all factor ranks are now correctly identified. The checkpoint-wide dispatch inventory is complete.
+
+## Stage 91 — generic loader implementation added; awaiting local smoke
+
+Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense projection dispatch and streamed factor execution. Added `debug/91_generic_block_loader_smoke.py` to instantiate all 47 descriptors and run representative projection paths on the GTX 1650. Not yet locally validated.
