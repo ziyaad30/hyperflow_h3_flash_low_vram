@@ -76,6 +76,7 @@ def generate_h3_fl2va(
     _require_file(settings.CLIP_PROJECTION, "Qwen/H3 ClipProj")
 
     text_condition = text_conditioner(prompt)
+    del text_conditioner
     if text_condition.ndim == 3:
         if text_condition.shape[0] != 1:
             raise ValueError("text conditioning batch size must be one")
