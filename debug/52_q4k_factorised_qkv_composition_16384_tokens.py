@@ -77,7 +77,8 @@ def main():
             loaded[label] = (rank, down_raw, down_w, up_raw, up_w)
         x_gpu = x.to("cuda")
         # Reuse one rank-sized scratch buffer; retain all three projected outputs for QKV assembly.
-        scratch = torch.empty((TOKEN_ROWS, 512), device="cuda", dtype=torch.float32)
+        scratch = {512: torch.empty((TOKEN_ROWS, 512), device="cuda", dtype=torch.float32),
+                   256: torch.empty((TOKEN_ROWS, 256), device="cuda", dtype=torch.float32)}
         outputs = {label: torch.empty((TOKEN_ROWS, 7168), device="cuda", dtype=torch.float32)
                    for label, *_ in specs}
         grids = {label: (triton.cdiv(TOKEN_ROWS, 4), 7168) for label, *_ in specs}
@@ -85,9 +86,9 @@ def main():
             for label, rank, *_ in specs:
                 _, down_raw, _, up_raw, _ = loaded[label]
                 _q4k_gemm[(triton.cdiv(TOKEN_ROWS, 4), rank)](
-                    down_raw, x_gpu, scratch, 21, 5376, rank, TOKEN_ROWS, num_warps=4)
+                    down_raw, x_gpu, scratch[rank], 21, 5376, rank, TOKEN_ROWS, num_warps=4)
                 _q4k_gemm[grids[label]](
-                    up_raw, scratch, outputs[label], rank // 256, rank, 7168, TOKEN_ROWS, num_warps=4)
+                    up_raw, scratch[rank], outputs[label], rank // 256, rank, 7168, TOKEN_ROWS, num_warps=4)
         invoke()
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
