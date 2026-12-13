@@ -775,3 +775,16 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Validate `blocks.10.attn.k_proj.down.weight` `[256,5376]` followed by `blocks.10.attn.k_proj.up.weight` `[7168,256]`.
 - Keep the rank-256 intermediate on GPU; compare final output with sequential PyTorch `F.linear` using GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` max-error tolerance.
+
+
+## Stage 50 — sequential Q4_K factorised K-projection down+up at 16,384 tokens: PASS
+
+- Full K composition `[16384,5376] → [16384,256] → [16384,7168]` passed on GTX 1650 (SM75), with the intermediate rank-256 activation retained on GPU.
+- Compared final Triton output against sequential PyTorch `F.linear` using GGUF-dequantized down/up weights.
+- Max absolute error `2.4795532e-5`; RMSE `1.4046205e-6`; median warmed end-to-end time `1.369237 s`; peak allocated VRAM `1585.72 MiB`.
+- Passed the `2e-4` tolerance.
+
+## Stage 51 — sequential Q4_K factorised V-projection down+up at 16,384 tokens: AWAITING TEST
+
+- Validate `blocks.10.attn.v_proj.down.weight` `[512,5376]` followed by `blocks.10.attn.v_proj.up.weight` `[7168,512]`.
+- Keep the rank-512 intermediate on GPU; compare final output with sequential PyTorch `F.linear` using GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` max-error tolerance.
