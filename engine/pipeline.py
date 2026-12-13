@@ -65,6 +65,7 @@ def generate_h3_fl2va(
     stochastic_sampling: bool = False,
     update_form: str = "blend",
     on_denoise_step: Callable[[int, int], None] | None = None,
+    on_transformer_block: Callable[[int, int, int], None] | None = None,
     on_video_encoder_progress: Callable[[int, int, int], None] | None = None,
     on_video_layer: Callable[[int], None] | None = None,
     on_audio_progress: Callable[[int, int, int], None] | None = None,
@@ -203,6 +204,7 @@ def generate_h3_fl2va(
         stochastic_sampling=stochastic_sampling,
         generator=generator,
         on_step=on_denoise_step,
+        on_transformer_block=on_transformer_block,
         should_abort=should_abort,
     )
     audio_latents = denoised.audio_latents
