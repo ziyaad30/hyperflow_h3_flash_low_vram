@@ -433,3 +433,8 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 62 — tiled online-softmax attention at 8,192 tokens: PASS
 
 - GTX 1650 / SM75, 8,192 tokens, K/V tile 64: max error `5.51343e-7`, RMSE `3.13881e-8`, median `18.322 s`. Matches PyTorch SDPA. Next test at 16,384 tokens.
+
+
+### Stage 63 — 16,384-token online-softmax attention: PASS; optimization required
+
+- GTX 1650 / SM75, 16,384 tokens: max error `5.21541e-7`, RMSE `3.08422e-8`, median `80.019 s`. Correct against PyTorch SDPA, but one query row per program rereads K/V for every query. Stop scaling this version; next implement query-tiled FlashAttention-style K/V reuse and benchmark it at moderate length.
