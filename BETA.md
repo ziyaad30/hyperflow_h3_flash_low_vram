@@ -1125,3 +1125,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Video decoding began at 2,257.7 seconds; audio decoding began at 2,302.6 seconds. This is the before-optimization generation baseline.
 - Next development targets Krea-style persistent GGUF reader lifetime, bounded projection staging, CUDA-resident activations and controlled block cleanup, adapted to HyperFlow's Q4_K/Q6_K Triton kernels and factorized projections. Preserve current model math and good output.
 - No new broad test sequence: reuse prior quantized GEMM parity results and perform focused validation of the changed path, followed by a generation comparison.
+
+
+### Krea runtime port — first implementation (2026-12-13)
+
+- Inspection confirms the GGUF reader lifecycle was already correct: `engine/pipeline.py` opens one reader and retains it with its tensor map across all denoising steps, releasing it after denoising. No reader-lifecycle rewrite is needed.
+- Implemented 128-row bounded projection staging in `runtime/h3_triton_gemm.py`. Each Q4_K/Q6_K projection now transfers one packed output-row tile at a time rather than copying/transferring the full packed matrix on every call. The existing Triton quant decode math and factorized projection dispatch are preserved.
+- Commit: `cf757449e1de751401bd94bc58f2fba00e2c802d`.
+- Status: awaiting focused local validation; no claim of parity or speedup yet. Next validation should exercise existing Q4_K and Q6_K projection paths, then one 512×288 4-step generation if parity passes.
+- Confirmed baseline: good-quality 512×288 video, 4 steps, 188/188 transformer blocks, denoising 2,257.5 seconds.
