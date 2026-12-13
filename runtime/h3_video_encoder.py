@@ -1,4 +1,8 @@
-"""Metadata-driven streaming encoder for H3 LightVAE-Lite keyframes."""
+"""Metadata-driven streaming encoder for H3 LightVAE-Lite keyframes.
+
+Architecture/math adapted from the MiniMax-H3 VAE encoder reference in
+Hugging Face Diffusers (Apache-2.0); this implementation is standalone.
+"""
 from __future__ import annotations
 import gc, json, math
 from collections.abc import Callable
