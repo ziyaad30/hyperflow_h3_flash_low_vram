@@ -21,16 +21,18 @@ from runtime.h3_vae_stats import LATENTS_MEAN, LATENTS_STD, PIXEL_MEAN, PIXEL_ST
 
 
 
-def _token_ids(t: int, h: int, w: int, device: torch.device) -> torch.Tensor:
+def _token_ids(h: int, w: int, device: torch.device) -> torch.Tensor:
+    # LightVAE-Lite's video pixel decoder uses 2D spatial RoPE.
+    # The temporal axis is not part of its rotary coordinate system.
     axes = []
-    for n in (t, h, w):
+    for n in (h, w):
         coords = (torch.arange(n, device=device, dtype=torch.float32) + 0.5) / n
         axes.append(coords * 2.0 - 1.0)
-    return torch.stack(torch.meshgrid(*axes, indexing="ij"), dim=-1).reshape(1, -1, 3)
+    return torch.stack(torch.meshgrid(*axes, indexing="ij"), dim=-1).reshape(1, -1, 2)
 
 
 def _rope_tables(ids: torch.Tensor, *, dim: int = 48, theta: float = 100.0):
-    n_dim = 3
+    n_dim = 2
     step = 2 * n_dim / dim
     exponents = torch.arange(0, 1, step, device=ids.device, dtype=torch.float32)
     inv = 1.0 / (theta ** exponents)
@@ -209,8 +211,8 @@ class H3LightVAELiteVideoDecoder:
         suffix = torch.cat((self.register_tokens.expand(b, -1, -1),
                             torch.zeros_like(hidden[:, :1])), dim=1)
         hidden = torch.cat((hidden, suffix), dim=1)
-        ids = _token_ids(t, h, w, z.device)
-        ids = torch.cat((ids, torch.zeros((1, 5, 3), device=z.device)), dim=1)
+        ids = _token_ids(h, w, z.device)
+        ids = torch.cat((ids, torch.zeros((1, 5, 2), device=z.device)), dim=1)
         cos, sin = _rope_tables(ids)
         return hidden, cos, sin, t, h, w
 
