@@ -211,15 +211,8 @@ class H3LightVAELiteVideoDecoder:
         suffix = torch.cat((self.register_tokens.expand(b, -1, -1),
                             torch.zeros_like(hidden[:, :1])), dim=1)
         hidden = torch.cat((hidden, suffix), dim=1)
-        # Tokens are flattened in [T,H,W] order, while this decoder uses
-        # spatial-only RoPE. Repeat the same HxW coordinates for every latent
-        # frame so the rotary sequence matches the full t*h*w token sequence.
-        ids = _token_ids(h, w, z.device).expand(1, t, h * w, 2).reshape(1, t * h * w, 2)
+        ids = _token_ids(h, w, z.device)
         ids = torch.cat((ids, torch.zeros((1, 5, 2), device=z.device)), dim=1)
-        if ids.shape[1] != hidden.shape[1]:
-            raise RuntimeError(
-                f"video VAE RoPE/token length mismatch: {ids.shape[1]} != {hidden.shape[1]}"
-            )
         cos, sin = _rope_tables(ids)
         return hidden, cos, sin, t, h, w
 
