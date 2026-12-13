@@ -1025,3 +1025,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added first/last image resize/crop, 24-channel keyframe encoding, condition-noise augmentation (0.999), and packed first/last anchor rows. The default encoder mode is posterior mean; sampling can be selected in settings.
 - Added native Qwen3-VL block-24 capture via the custom llama-cpp `llama_get_layer_output` binding and automatic ClipProj projection when the caller does not supply a custom text conditioner.
 - Keyframe and Qwen conditioning paths are now wired into the generation pipeline. Still **unverified** against the user's local encoder checkpoint and full FL2VA execution; no end-to-end pass is claimed.
+
+
+## Stage 127 — progress and cancellation hooks
+
+- Pipeline now reports stage transitions, each streamed transformer block, denoising steps, VAE layer/resblock progress and MP4 frame progress.
+- Cancellation is checked between stages, transformer blocks, keyframe encoder layers, VAE decode units and output frames. Partial MP4 output is removed on abort/failure.
+- These are runtime/UI integration hooks; they do not indicate that a local end-to-end generation has passed.
