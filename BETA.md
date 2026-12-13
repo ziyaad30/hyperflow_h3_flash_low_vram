@@ -1171,3 +1171,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added opt-in in-place latent updates and enabled them only in the generation loop. It avoids cloning full video/audio latent-row tensors each step while preserving conditioning rows; external callers retain the original non-mutating default.
 - Sampler arithmetic and schedules are unchanged. Hardware validation remains pending.
 - Commits: `d6bc590`, `44aa8b0`.
+
+### Krea-style runtime — ETA, token-refiner compatibility and activation lifetime (2026-12-13)
+
+- The live ETA now uses a rolling average of the last eight transformer block intervals and the global completed/total count.
+- Restored compatibility for token-refiner auxiliary loading after introducing the persistent transformer-block host cache: cache is optional for one-time token-refiner weight materialization.
+- Previous-step transformer outputs are released before the next denoising pass; generation uses in-place latent updates while preserving the sampler's non-mutating default for other callers.
+- Commits: `a13f219`, `2cc8c33`, `d6bc590`, `44aa8b0`.
+- Hardware validation and performance comparison are pending.
