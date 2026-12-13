@@ -23,6 +23,7 @@ from runtime.h3_qwen_capture import H3QwenBlock24Capture
 from runtime.h3_video_decoder import H3LightVAELiteVideoDecoder
 from runtime.h3_video_encoder import H3LightVAELiteVideoEncoder
 from runtime.h3_media_writer import write_h3_mp4
+from runtime.h3_working_set import prefer_low_process_memory_priority
 from management import settings
 
 
@@ -202,31 +203,35 @@ def generate_h3_fl2va(
     geometry = prepared.geometry
     try:
         report_stage("denoising")
-        denoised = denoise_h3_fl2va(
-            video_patches=prepared.latents.video_patches,
-            audio_rows=prepared.latents.audio_rows,
-            text_condition=text_condition,
-            layout=prepared.layout,
-            time_weights=top_weights.time,
-            input_weights=top_weights.inputs,
-            output_weights=top_weights.outputs,
-            gguf_tensors=tensor_map,
-            num_latent_frames=geometry.latent_frames,
-            latent_height=geometry.latent_height,
-            latent_width=geometry.latent_width,
-            num_audio_latents=geometry.audio_latents,
-            num_inference_steps=num_inference_steps,
-            sigma_sequence=sigma_sequence,
-            condition_video_timestep=settings.KEYFRAME_NOISE_AUG,
-            attention_backend=attention_backend,
-            update_form=update_form,
-            stochastic_sampling=stochastic_sampling,
-            generator=generator,
-            on_step=on_denoise_step,
-            on_transformer_block=on_transformer_block,
-            on_transformer_block_start=on_transformer_block_start,
-            should_abort=should_abort,
-        )
+        # Give Windows permission to reclaim this process's resident pages
+        # earlier under system-wide RAM pressure. Unlike EmptyWorkingSet(), this
+        # does not flush the mmap-backed GGUF working set at fixed block intervals.
+        with prefer_low_process_memory_priority():
+            denoised = denoise_h3_fl2va(
+                video_patches=prepared.latents.video_patches,
+                audio_rows=prepared.latents.audio_rows,
+                text_condition=text_condition,
+                layout=prepared.layout,
+                time_weights=top_weights.time,
+                input_weights=top_weights.inputs,
+                output_weights=top_weights.outputs,
+                gguf_tensors=tensor_map,
+                num_latent_frames=geometry.latent_frames,
+                latent_height=geometry.latent_height,
+                latent_width=geometry.latent_width,
+                num_audio_latents=geometry.audio_latents,
+                num_inference_steps=num_inference_steps,
+                sigma_sequence=sigma_sequence,
+                condition_video_timestep=settings.KEYFRAME_NOISE_AUG,
+                attention_backend=attention_backend,
+                update_form=update_form,
+                stochastic_sampling=stochastic_sampling,
+                generator=generator,
+                on_step=on_denoise_step,
+                on_transformer_block=on_transformer_block,
+                on_transformer_block_start=on_transformer_block_start,
+                should_abort=should_abort,
+            )
     finally:
         del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
         _release_cuda()
