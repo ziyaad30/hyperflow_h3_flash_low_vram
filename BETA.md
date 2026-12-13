@@ -676,3 +676,14 @@ GTX 1650, 128 tokens: hybrid block 46 passed with fused Q6_K QKV/output/FC1 and 
 Run `debug/87_block1_integrated_forward.py`. This block uses Q6_K factors with distinct ranks across Q/K/V, attention output, FC1 and FC2; it validates per-projection rank handling.
 
 - 2026-12-13: Stage 86 passed; Stage 87 pushed.
+
+
+### Stage 87 — all-factorized block-1 integrated forward: PASS
+
+GTX 1650, 128 tokens: all six block-1 projections passed as Q6_K factor pairs with independent ranks (Q/K 768, V 1024, output 1792, FC1 1792, FC2 2560). Output `[128,5376]` finite; runtime 0.1095 s; peak VRAM 703.97 MiB.
+
+### Stage 88 — block-2 mixed integrated forward: AWAITING TEST
+
+Run `debug/88_block2_mixed_integrated_forward.py`. It validates Q4_K factorized attention/FC1 projections with their actual ranks followed by dense Q6_K FC2.
+
+- 2026-12-13: Stage 87 passed; Stage 88 pushed.
