@@ -536,3 +536,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 
 
 - Stage 75 harness correction: the first run showed GGUFReader exposes BF16 payloads as `uint8` bytes. The loader now checks byte length and reinterprets little-endian uint16 words as BF16. The original run did not validate model math; rerun the corrected script.
+
+
+### Stage 75 — PASS
+
+- Actual block-10 BF16 AdaLN projection passed. The six modulation groups and timestep/modality row selection both matched the source layout exactly (`max_abs_error=0.0`).
+
+### Stage 76 — AWAITING TEST
+
+- Added `debug/76_block10_swiglu_mlp_composition.py` to run the actual block-10 factorised Q4_K FC1 → SwiGLU → Q6_K FC2 path on 256 CUDA tokens, checking intermediate dimensions and finite output.
