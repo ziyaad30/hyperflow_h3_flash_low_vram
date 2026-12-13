@@ -94,6 +94,13 @@ def generate_h3_fl2va(
         if on_stage is not None:
             on_stage(name)
 
+    h3_request_geometry(num_frames=num_frames, width=width, height=height)
+    keyframes, keyframe_anchors = prepare_h3_keyframes(
+        image=image, last_image=last_image, width=width, height=height
+    )
+    if keyframes:
+        _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
+
     report_stage("qwen_conditioning")
     if text_conditioner is None:
         _require_file(settings.TEXT_ENCODER_GGUF, "Qwen3-VL text encoder GGUF")
@@ -109,12 +116,6 @@ def generate_h3_fl2va(
         text_conditioner = H3TextConditioner(capture, projection)
     if not callable(text_conditioner):
         raise TypeError("text_conditioner must be callable")
-    h3_request_geometry(num_frames=num_frames, width=width, height=height)
-    keyframes, keyframe_anchors = prepare_h3_keyframes(
-        image=image, last_image=last_image, width=width, height=height
-    )
-    if keyframes:
-        _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
     if isinstance(text_conditioner, H3TextConditioner):
         captured = text_conditioner.encode(
             prompt, keyframes=keyframes, keyframe_anchors=keyframe_anchors
