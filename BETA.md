@@ -994,3 +994,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added request geometry that aligns frame counts to the H3 VAE's 17n+5 cadence and derives video/audio latent lengths.
 - Added editable local model paths and defaults in `management/settings.py`, plus runtime dependencies in `requirements.txt`.
 - Uses the existing custom Qwen3-VL-4B block-24 llama-cpp build; standard llama-cpp wheels are not substituted.
+
+
+## Stage 123 — complete generation orchestration wired
+
+- Added `engine/pipeline.py`: prompt callback → packed FL2VA denoising → release DiT GGUF memory → video VAE decode → audio VAE decode.
+- Added `runtime/h3_media_writer.py` for final H.264/AAC MP4 muxing from decoded CPU tensors.
+- The complete code path is now assembled, but it has not yet been executed against the local checkpoints. Do not treat this as a verified generation pass until the first integrated run succeeds.
