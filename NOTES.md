@@ -1413,3 +1413,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Transformer blocks are executed through a callback one stored GGUF block at a time. The callback receives both compact storage index and resolved logical layer index, allowing block streaming without retaining the full 47-block runtime stack.
 - The forward path requires the exact dropped-block list and refuses to run with an unresolved 47-to-50 mapping. It also validates the per-row timestep map and modality layout.
 - This is the first cohesive transformer-forward orchestration layer. It still needs real GGUF top-level weight binding and a concrete streamed block callback before it can run against the checkpoint.
+
+
+## Stage 114 — top-level GGUF weights and streamed block callback
+
+- Added `runtime/h3_model_loader.py`: strict suffix-based resolution and shape/type validation for the current/endpoint timestep MLPs, video/audio/text input projections, final timestep-conditioned norm, and both output heads. Prefixes are tolerated, ambiguous/missing suffixes fail closed.
+- Added `runtime/h3_streaming_runner.py`: constructs one `H3BlockRuntime`, executes it, and releases it before the next block. This is the concrete memory-bounded callback consumed by Stage 113's orchestrator.
+- Block quantized tensors remain metadata/mmap-backed; shared BF16/F32 block parameters are loaded for the active block only. The top-level weights are loaded separately once.
+- These modules have not yet been run against the local GGUF. Exact suffix and dtype compatibility must be confirmed by the first integrated checkpoint invocation; no generation or RAM improvement is claimed.
