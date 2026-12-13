@@ -6,7 +6,7 @@ from pathlib import Path
 from gguf import GGUFReader
 from engine.block_dispatch import build_block_dispatch, dispatch_summary
 
-GGUF_PATH = Path(r"C:\\Users\\User\\PycharmProjects\\pythonProject\\models\\diffusion_models\\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
+GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\\pythonProject\\models\\diffusion_models\\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 
 def emit(value): print(json.dumps(value, separators=(",", ":")))
 
