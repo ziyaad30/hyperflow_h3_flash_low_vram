@@ -799,3 +799,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Stage 97 inventories dispatch layouts for all 47 GGUF blocks and verifies contiguous checkpoint indices. Awaiting local execution.
 - Do not equate compressed GGUF indices 0–46 with the original 50-layer logical stack until dropped-layer mapping is confirmed.
 - Full-stack execution and end-to-end FL2VA remain outstanding.
+
+## Stage 97 PASS / Stage 98 real layout forwards
+
+- Stage 97 passed: all 47 actual GGUF block indices 0–46 construct successfully. Layout counts are 29 fused/dense/dense/dense, 16 fully factorized, one factorized/factorized/factorized/dense, and one fused/dense/dense/factorized.
+- Added Stage 98 to run complete real-weight Triton block forwards for blocks 0, 2 and 46, covering all layout families. Awaiting local execution.
+- Contiguous GGUF indices do not establish the original 50-layer logical dropped-block mapping. Full transformer-stack execution remains gated on that mapping and a memory-bounded block streaming design.
