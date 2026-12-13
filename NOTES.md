@@ -1044,3 +1044,8 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/77_block10_integrated_forward.py`: loads the actual block-10 GGUF parameters and executes the full pre-norm AdaLN transformer block for 128 packed tokens. Includes factorised Q/K/V and output projections, Q/K RMSNorm, 3-axis partial RoPE, noncausal SDPA, SwiGLU MLP and gated residuals.
 - Checks output shape and finiteness; reports runtime and peak VRAM. Synthetic packed input, deterministic time embedding and position IDs; no model-wide load or disk writes.
+
+
+### Stage 77 — integrated block-10 forward: initial run failed, corrected
+
+The first integrated run exposed an AdaLN reshape bug: the projection emits `3 modalities × 6 modulation groups × 5,376 hidden = 96,768` values, not `6 × 5,376`. Stage 75 had already established the correct layout `[timestep, modality, group, hidden]` and row ordering `timestep_index * 3 + modality_tag`. Corrected Stage 77 now reshapes `[1,3,6,5376]`, permutes to `[6,1,3,5376]`, then flattens timestep/modality rows. The failed run did not validate the integrated block; rerun the corrected script before proceeding.
