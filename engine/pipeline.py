@@ -14,6 +14,7 @@ from engine.request import (
     H3RequestGeometry,
     prepare_h3_fl2va_request,
     prepare_h3_keyframes,
+    h3_request_geometry,
 )
 from runtime.h3_audio_decoder import H3AudioVAEDecoder
 from runtime.h3_model_loader import load_h3_top_level_weights
@@ -88,6 +89,7 @@ def generate_h3_fl2va(
         _require_file(path, label)
     _require_file(settings.CLIP_PROJECTION, "Qwen/H3 ClipProj")
 
+    h3_request_geometry(num_frames=num_frames, width=width, height=height)
     keyframes, keyframe_anchors = prepare_h3_keyframes(
         image=image, last_image=last_image, width=width, height=height
     )
@@ -148,6 +150,7 @@ def generate_h3_fl2va(
                     should_abort=should_abort,
                 )
             )
+        encoder.close()
         del encoder
         _release_cuda()
 
