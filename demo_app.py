@@ -31,7 +31,7 @@ WORKER: threading.Thread | None = None
 STATE: dict[str, Any] = {
     "status": "idle", "stage": "Ready", "message": "Configure a render and press Generate.",
     "progress": 0, "total": 0, "step": 0, "steps": 0, "elapsed": 0.0,
-    "output": None, "error": None, "started": None, "progress_started": None,
+    "output": None, "error": None, "started": None, "block_seconds": None,
 }
 
 
@@ -48,12 +48,11 @@ def _snapshot() -> dict[str, Any]:
         now = time.perf_counter()
         if data.get("started") is not None:
             data["elapsed"] = round(now - data["started"], 1)
-        progress_started = data.get("progress_started")
         progress = int(data.get("progress") or 0)
         total = int(data.get("total") or 0)
-        if data.get("status") == "running" and progress_started is not None and 0 < progress < total:
-            rate_window = max(0.1, now - progress_started)
-            data["eta"] = round((total - progress) * rate_window / progress, 1)
+        block_seconds = data.get("block_seconds")
+        if data.get("status") == "running" and block_seconds is not None and 0 < progress < total:
+            data["eta"] = round((total - progress) * float(block_seconds), 1)
         else:
             data["eta"] = None
         return data
@@ -75,7 +74,7 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
     started = time.perf_counter()
     _set_state(status="running", stage="Starting", message="Preparing the generation pipeline.",
                progress=0, total=config["steps"] * 47, step=0, steps=config["steps"],
-               output=None, error=None, started=started, progress_started=None)
+               output=None, error=None, started=started, block_seconds=None)
     output = VIDEO_DIR / config["filename"]
 
     def stage(name: str) -> None:
@@ -84,16 +83,25 @@ def _run_generation(config: dict[str, Any], first_image: Path | None, last_image
     def step_done(step: int, total: int) -> None:
         _set_state(step=step, steps=total, message=f"Denoising · step {step} of {total}")
 
-    progress_started: float | None = None
+    last_block_at: float | None = None
+    recent_block_seconds: list[float] = []
 
     def block_done(step: int, stored: int, logical: int) -> None:
-        nonlocal progress_started
-        if progress_started is None:
-            progress_started = time.perf_counter()
+        nonlocal last_block_at
+        now = time.perf_counter()
+        if last_block_at is not None:
+            recent_block_seconds.append(now - last_block_at)
+            if len(recent_block_seconds) > 8:
+                del recent_block_seconds[:-8]
+        last_block_at = now
+        average_block_seconds = (
+            sum(recent_block_seconds) / len(recent_block_seconds)
+            if recent_block_seconds else None
+        )
         complete = (step - 1) * 47 + stored + 1
         total = config["steps"] * 47
         _set_state(progress=complete, total=total, step=step,
-                   progress_started=progress_started,
+                   block_seconds=average_block_seconds,
                    message=f"Transformer blocks · {complete}/{total} · step {step}/{config['steps']}")
 
     def mux_done(frame: int, total: int) -> None:
