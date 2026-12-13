@@ -851,3 +851,14 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/56_triton_minimax_h3_partial_rope_4096_tokens.py` to compare a standalone Triton kernel against a PyTorch reference on CUDA/GTX 1650.
 - Tests 56 heads x 128 dimensions, 96 rotary dimensions, 32 pass-through dimensions, t/h/w axis order, split-half rotation, and exact tail preservation. Uses synthetic positions and float32 inputs to isolate kernel correctness before integrating model projection dtypes or attention.
+
+
+## Stage 56 — Triton partial 3-axis RoPE parity: PASS
+
+- GTX 1650 / SM75, 4096 tokens, 56 heads x 128 dimensions. Triton matches PyTorch reference for 96 rotary dimensions with 32 pass-through dimensions.
+- Maximum absolute error `4.7683716e-7`, RMSE `2.9787794e-8`; pass-through max error exactly `0.0`.
+- Median kernel runtime `1.69184 ms`. This validates the isolated RoPE kernel, not the full attention operation.
+
+## Stage 57 — fused Q/K RMSNorm + partial RoPE parity: AWAITING TEST
+
+- Added `debug/57_triton_qk_rmsnorm_partial_rope_4096_tokens.py`. Tests Q and K independently using per-head RMSNorm (epsilon 1e-5), followed by the confirmed 3-axis 96-dimension split-half RoPE. Compares both outputs with a PyTorch reference and reports combined Q/K pair runtime.
