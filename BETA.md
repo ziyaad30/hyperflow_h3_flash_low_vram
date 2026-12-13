@@ -1001,3 +1001,12 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/pipeline.py`: prompt callback → packed FL2VA denoising → release DiT GGUF memory → video VAE decode → audio VAE decode.
 - Added `runtime/h3_media_writer.py` for final H.264/AAC MP4 muxing from decoded CPU tensors.
 - The complete code path is now assembled, but it has not yet been executed against the local checkpoints. Do not treat this as a verified generation pass until the first integrated run succeeds.
+
+
+## Stage 124 — integration hardening
+
+- Preserved fractional float64 RoPE coordinates and aligned FP32 modality projections to the BF16 packed transformer stream.
+- Prevented RoPE from promoting DiT/VAE activations to FP32.
+- Corrected text-refiner GGUF tensor names and split/fused QKV dispatch.
+- Added custom monotonic sigma schedules, non-positive-step rejection, progress/cancel callbacks, and decoded frame/sample count validation.
+- These are static implementation corrections; the local full pipeline remains unexecuted.
