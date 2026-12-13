@@ -30,7 +30,7 @@ def main():
             for key,name in (("out","attn.out_proj"),("fc1","mlp.fc1"),("fc2","mlp.fc2")):
                 down=p+name+".down.weight"; up=p+name+".up.weight"; dense=p+name+".weight"
                 if down in ts and up in ts:
-                    modes[key]="factorized"; ranks[key]=int(ts[down].shape[0]); quant[key]=qtype(ts[down])
+                    modes[key]="factorized"; ranks[key]=int(ts[down].shape[-1]); quant[key]=qtype(ts[down])
                 elif dense in ts:
                     modes[key]="dense"; quant[key]=qtype(ts[dense])
                 else: modes[key]="missing"
