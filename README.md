@@ -20,10 +20,11 @@ Edit `management/settings.py` if the model files are stored elsewhere. Current d
 - Transformer: `models/diffusion_models/minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf`
 - Text encoder: `models/text_encoders/Qwen3VL-4B-Instruct-Q4_K_M.gguf`
 - ClipProj: `models/clip_projections/mmh3-4b-ClipProj-v3.1.safetensors`
-- Video VAE: `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors`
+- Video decoder VAE: `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors`
+- Dedicated keyframe encoder: `models/vae/lightvae-lite-h3-encoder.safetensors`
 - Audio VAE: `models/vae/minimax_h3_audio_vae_fp32.safetensors`
 
-The custom llama-cpp-python build exposing block-24 hidden-state capture is intentionally external. The runtime accepts it through the text-conditioner callback and does not overwrite it with a stock package.
+The custom llama-cpp-python build exposing block-24 hidden-state capture is intentionally external. The runtime accepts it through the text-conditioner callback and does not overwrite it with a stock package. First/last images use the separate metadata-bearing LightVAE-Lite encoder checkpoint; Qwen text conditioning remains text-only by default.
 
 ## Python entry point
 
@@ -47,6 +48,9 @@ result = generate_h3_fl2va(
     num_inference_steps=6,
     seed=1234,
 )
+
+# Optional FL2VA keyframes (first frame is stretched; last frame is center-cropped):
+# result = generate_h3_fl2va(..., image=first_frame, last_image=last_frame)
 
 write_h3_mp4(
     result.video,
