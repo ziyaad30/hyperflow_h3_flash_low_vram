@@ -13,8 +13,8 @@ from gguf.quants import dequantize
 
 GGUF_PATH = Path(r"C:\Users\User\PycharmProjects\pythonProject\models\diffusion_models\minimax_h3_fl2va_hyperflow_flash_14b-Q4_K_M.gguf")
 TOKEN_ROWS = 16384
-Q4_OUT_ROWS = 512
-Q4_IN_FEATURES = 5376  # GGUF tensor dimensions [5376, 512] => logical [256, 5376]
+Q4_OUT_ROWS = 256  # K down rank
+Q4_IN_FEATURES = 5376  # GGUF tensor dimensions [5376, 256] => logical [256, 5376]
 REPEATS = 5
 
 @triton.jit
