@@ -563,3 +563,14 @@ Initial execution failed before model math because AdaLN output `[1,96768]` was 
 - 2026-12-13: Stage 77 initial attempt failed on the incorrect AdaLN reshape; correction pushed for rerun.
 
 Stage 77 second attempt failed at AdaLN because activation was BF16 while checkpoint weight/bias had been promoted to FP32 by the generic loader. Corrected the AdaLN linear to BF16 operands, matching Stage 75's validated BF16 projection. Awaiting rerun; integrated forward remains unvalidated.
+
+
+### Stage 77 — integrated block-10 forward: PASS
+
+GTX 1650, 128 tokens: all integrated block operations passed with finite `[128,5376]` output. Runtime 0.0932 s; peak allocated VRAM 256.72 MiB. AdaLN used BF16 activation/weight/bias and completed on this SM75 device; this demonstrates execution compatibility, not native BF16 tensor-core acceleration.
+
+### Stage 78 — integrated block-10 forward at 256 tokens: AWAITING TEST
+
+`debug/78_block10_integrated_forward_256.py` repeats the complete real-weight block-10 path at 256 tokens to validate scaling and peak memory.
+
+- 2026-12-13: Stage 77 passed at 128 tokens; Stage 78 pushed for 256-token scaling.
