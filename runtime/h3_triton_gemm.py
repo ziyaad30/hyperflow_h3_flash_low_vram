@@ -105,7 +105,9 @@ def triton_linear(
     if raw_matrix.shape != (rows, expected_row_bytes):
         raise ValueError(f"packed tensor size mismatch: {ref.name}")
 
-    y = torch.empty((m.shape[0], rows), device=x.device, dtype=torch.float32)
+    # Accumulate in FP32 inside Triton, but store directly in the
+    # activation dtype just as the previous FP32-output-then-cast path did.
+    y = torch.empty((m.shape[0], rows), device=x.device, dtype=x.dtype)
     nb = cols // 256
     tile_rows = int(tile_rows)
 
@@ -152,4 +154,4 @@ def triton_linear(
             )
         del raw_tile_cpu, raw_tile_np, raw_tile
 
-    return y.reshape(*x.shape[:-1], rows).to(x.dtype)
+    return y.reshape(*x.shape[:-1], rows)
