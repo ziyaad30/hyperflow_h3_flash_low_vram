@@ -1627,3 +1627,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Video decoding began at 2,257.7 seconds; audio decoding began at 2,302.6 seconds. The reported run is the quality baseline for the Krea-inspired runtime work.
 - Preserve the current sampler/transformer behavior. Optimize weight staging, projection transfer and reader/block lifetimes on `feature/krea-low-vram-runtime`; do not change model math as part of the memory-management port.
 - Avoid repeating completed quantization/parity tests. Use the existing validated Q4_K/Q6_K Triton GEMM results and this generation as baselines; require focused validation after implementation.
+
+
+## Krea-runtime port — implementation update (2026-12-13)
+
+- Code inspection corrected the initial gap assessment: `engine/pipeline.py` already opens one `GGUFReader`, builds one tensor map, and keeps both alive for the complete `denoise_h3_fl2va()` call across all denoising steps. The reader is released only after denoising. Do not duplicate or redesign this lifecycle.
+- The actual major gap was `runtime/h3_triton_gemm.py`: it previously made a contiguous host copy of the entire packed projection and transferred the entire payload to CUDA for every linear call.
+- Branch `feature/krea-low-vram-runtime` now changes `triton_linear()` to stage 128 output rows at a time from the mapped GGUF tensor, transfer only that tile, and write each tile's result into the CUDA-resident output. Q4_K and Q6_K decode math is unchanged; factorized projections continue to use their existing two-call path.
+- Implementation commit: `cf757449e1de751401bd94bc58f2fba00e2c802d`.
+- This is a code change, not yet a validated performance or correctness result. Focused Q4_K/Q6_K projection parity validation is required before a full generation comparison. Preserve the successful 4-step 512×288 output as the baseline; do not alter sampler or transformer math.
