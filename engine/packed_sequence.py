@@ -79,7 +79,7 @@ def assemble_packed_sequence(
             raise ValueError(f"{name} must have shape [{count},3]")
         if not torch.isfinite(value).all():
             raise ValueError(f"{name} must contain finite coordinates")
-        return value.to(device=device, dtype=torch.long)
+        return value.to(device=device, dtype=torch.float64)
 
     vp = positions(video_positions, "video_positions", vi.numel())
     tp = positions(text_positions, "text_positions", ti.numel())
@@ -95,7 +95,7 @@ def assemble_packed_sequence(
     tags = tags.index_fill(0, ti, 1)
     tags = tags.index_fill(0, ai, 2)
 
-    pos = torch.empty((seq, 3), device=device, dtype=torch.long)
+    pos = torch.empty((seq, 3), device=device, dtype=torch.float64)
     pos = pos.index_copy(0, vi, vp)
     pos = pos.index_copy(0, ti, tp)
     pos = pos.index_copy(0, ai, ap)
