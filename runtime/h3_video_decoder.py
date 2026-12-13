@@ -21,13 +21,18 @@ from runtime.h3_vae_stats import LATENTS_MEAN, LATENTS_STD, PIXEL_MEAN, PIXEL_ST
 
 
 
-def _token_ids(h: int, w: int, device: torch.device) -> torch.Tensor:
-    # LightVAE-Lite's video pixel decoder uses 2D spatial RoPE.
-    # The temporal axis is not part of its rotary coordinate system.
-    axes = []
-    for n in (h, w):
-        coords = (torch.arange(n, device=device, dtype=torch.float32) + 0.5) / n
-        axes.append(coords * 2.0 - 1.0)
+def _token_ids(
+    h: int, w: int, device: torch.device, *,
+    origin_y: int = 0, origin_x: int = 0,
+    full_h: int | None = None, full_w: int | None = None,
+) -> torch.Tensor:
+    # Spatial-only RoPE coordinates are expressed in the full latent image
+    # coordinate system, not restarted at zero for each independently decoded tile.
+    full_h = h if full_h is None else full_h
+    full_w = w if full_w is None else full_w
+    y = (torch.arange(h, device=device, dtype=torch.float32) + origin_y + 0.5) / full_h
+    x = (torch.arange(w, device=device, dtype=torch.float32) + origin_x + 0.5) / full_w
+    axes = [y * 2.0 - 1.0, x * 2.0 - 1.0]
     return torch.stack(torch.meshgrid(*axes, indexing="ij"), dim=-1).reshape(1, -1, 2)
 
 
@@ -204,22 +209,42 @@ class H3LightVAELiteVideoDecoder:
             return torch.cat((mixed, b[tuple(rest)]), dim=dim)
         return mixed
 
-    def _prepare_tile(self, z: torch.Tensor):
+    def _prepare_tile(
+        self, z: torch.Tensor, *, origin_y: int = 0, origin_x: int = 0,
+        full_h: int | None = None, full_w: int | None = None,
+    ):
         b, c, t, h, w = z.shape
         tokens = z.flatten(2).transpose(1, 2)
         hidden = F.linear(tokens, self.x_embedder_weight, self.x_embedder_bias)
         suffix = torch.cat((self.register_tokens.expand(b, -1, -1),
                             torch.zeros_like(hidden[:, :1])), dim=1)
         hidden = torch.cat((hidden, suffix), dim=1)
-        ids = _token_ids(h, w, z.device)
+        # Hidden tokens are flattened in [T,H,W] order. This decoder uses
+        # spatial-only RoPE, so repeat each tile's GLOBAL spatial coordinates
+        # for every temporal latent frame.
+        ids = _token_ids(
+            h, w, z.device, origin_y=origin_y, origin_x=origin_x,
+            full_h=full_h, full_w=full_w,
+        ).expand(1, t, h * w, 2).reshape(1, t * h * w, 2)
         ids = torch.cat((ids, torch.zeros((1, 5, 2), device=z.device)), dim=1)
+        if ids.shape[1] != hidden.shape[1]:
+            raise RuntimeError(
+                f"video VAE RoPE/token length mismatch: {ids.shape[1]} != {hidden.shape[1]}"
+            )
         cos, sin = _rope_tables(ids)
         return hidden, cos, sin, t, h, w
 
     @torch.no_grad()
-    def _decode_tile_group(self, f, tiles: list[torch.Tensor], on_layer: Callable[[int], None] | None,
+    def _decode_tile_group(self, f, tiles, full_h: int, full_w: int,
+                           on_layer: Callable[[int], None] | None,
                            should_abort: Callable[[], bool] | None = None):
-        states = [self._prepare_tile(tile) for tile in tiles]
+        states = [
+            self._prepare_tile(
+                tile, origin_y=origin_y, origin_x=origin_x,
+                full_h=full_h, full_w=full_w,
+            )
+            for tile, origin_y, origin_x in tiles
+        ]
         for index in range(self.num_layers):
             if should_abort is not None and should_abort():
                 raise InterruptedError("H3 video VAE decode cancelled")
@@ -247,14 +272,17 @@ class H3LightVAELiteVideoDecoder:
         pixel_h, pixel_w = latent_h * self.vae_ratio, latent_w * self.vae_ratio
         y_idx, y_len, y_overlap = self._split_tiles(pixel_h)
         x_idx, x_len, x_overlap = self._split_tiles(pixel_w)
-        tiles, coords = [], []
-        for i, (y0, yh) in enumerate(zip(y_idx, y_len)):
-            for j, (x0, xw) in enumerate(zip(x_idx, x_len)):
-                tile = z[..., y0 // self.vae_ratio:(y0 + yh) // self.vae_ratio,
-                         x0 // self.vae_ratio:(x0 + xw) // self.vae_ratio]
-                tiles.append(tile)
-                coords.append((i, j))
-        decoded_tiles = self._decode_tile_group(f, tiles, on_layer, should_abort)
+        tiles = []
+        for y0, yh in zip(y_idx, y_len):
+            for x0, xw in zip(x_idx, x_len):
+                origin_y = y0 // self.vae_ratio
+                origin_x = x0 // self.vae_ratio
+                tile = z[..., origin_y:(y0 + yh) // self.vae_ratio,
+                         origin_x:(x0 + xw) // self.vae_ratio]
+                tiles.append((tile, origin_y, origin_x))
+        decoded_tiles = self._decode_tile_group(
+            f, tiles, latent_h, latent_w, on_layer, should_abort
+        )
         rows = []
         for i in range(len(y_idx)):
             row = [decoded_tiles[i * len(x_idx) + j] for j in range(len(x_idx))]
