@@ -57,7 +57,7 @@ def show_progress(stage: str, completed: int, started: float) -> None:
     memory = cuda_memory()
     elapsed = time.perf_counter() - started
     print(
-        f"\\r{stage:<5} [{completed:02d}/47] {completed / 47:5.1%} "
+        f"\r{stage:<5} [{completed:02d}/47] {completed / 47:5.1%} "
         f"| {elapsed:7.1f}s | VRAM {memory['allocated_mib']:.0f}/"
         f"{memory['total_mib']:.0f} MiB",
         end="",
