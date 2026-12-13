@@ -1666,3 +1666,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - This removes repeated per-tile CUDA allocation/free churn. It does not cache full projection matrices, alter tile size, change quantization math, or modify sampler/transformer behavior.
 - Commit: `e41bec0d4d53897a69ae8d88c083bf7a016f215a`.
 - Local CUDA validation and a full-generation timing comparison are pending. No speedup or parity result is claimed until the existing hardware workflow confirms it.
+
+
+### Krea runtime implementation — denoising activation lifetime and sampler storage reuse (2026-12-13)
+
+- Found a cross-step VRAM lifetime issue in `engine/generation.py`: the previous `H3TransformerOutput` `forward` object remained referenced while the next transformer pass was being computed. It includes packed hidden activations and both modality velocity tensors. The loop now explicitly releases it immediately after the sampler update, before beginning the next step.
+- `update_generated_modalities()` now supports an opt-in in-place mode. The generation loop uses it because the prior latent state is dead after each update. This avoids cloning the full video and audio latent-row tensors on every denoising step; conditioning rows remain untouched. The default remains non-mutating for other callers.
+- These changes do not alter sampler equations, sigma schedules, transformer math, or generated-row selection. They target avoidable peak memory and allocation overhead between denoising steps.
+- Commits: `d6bc590` (sampler storage reuse), `44aa8b0` (release previous step activations).
+- Hardware timing and quality comparison are pending; no performance or output-equivalence claim is made until the existing 512×288 generation baseline is rerun.
