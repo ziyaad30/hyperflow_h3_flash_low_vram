@@ -720,3 +720,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Next validate `blocks.10.attn.q_proj.up.weight`, logical shape `[7,168, 512]`, confirmed by Stage 44 GGUF metadata.
 - Five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON. This checks the up-projection separately from its down factor.
+
+
+## Stage 46 — full Q4_K factorised Q-projection up matrix at 16,384 tokens: PASS
+
+- `blocks.10.attn.q_proj.up.weight`, logical shape `[7,168, 512]`, passed on GTX 1650 (SM75) at 16,384 tokens.
+- Max absolute error `1.2207031e-4`; RMSE `1.5639151e-6`; median warmed kernel `1.607578 s`; peak allocated VRAM `481.97 MiB`.
+- Passed the `2e-4` tolerance. Q down and up factors are now independently validated at their actual logical dimensions.
+
+## Stage 47 — full Q4_K factorised K-projection up matrix at 16,384 tokens: AWAITING TEST
+
+- Next validate `blocks.10.attn.k_proj.up.weight`, logical shape `[7,168, 256]`, confirmed by Stage 44 GGUF metadata.
+- Five warmed repeats, GGUF reference dequantization + PyTorch `F.linear`, `2e-4` tolerance, compact one-line JSON.
