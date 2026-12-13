@@ -1469,3 +1469,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `runtime/h3_video_decoder.py`: standalone 36-layer ViT3D decoder, streamed one decoder block at a time from safetensors, spatial tile blending (256px tiles / 64px minimum overlap), and the H3 temporal chunk/overlap plan (17-frame chunks, three-frame drop).
 - Decoder output is stitched on CPU to keep full-frame video buffers off the 4GB GPU. No ComfyUI imports are used. The runtime expects the selected `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors` checkpoint.
 - This is an implementation, not yet locally executed. The first VAE invocation must verify checkpoint key/dtype compatibility, INT8 GEMM support/performance on SM75, and decoded frame count/quality.
+
+
+## Stage 121 — standalone FP32 H3 audio VAE decoder
+
+- Added `runtime/h3_audio_decoder.py` for the existing `models/vae/minimax_h3_audio_vae_fp32.safetensors`.
+- Ports the decoder-only BigVGAN path: 32-channel latent denormalization, 1×1 latent-to-2048 projection, seven weight-normalized transposed-convolution stages, alias-free SnakeBeta activations, AMP residual blocks, and 32 kHz waveform output.
+- The mono decoder processes the two stereo latent channels as separate batch items and returns `[1,2,samples]`. One audio latent represents 800 samples (40 latent tokens/sec at 32 kHz).
+- Only decoder and input-projection parameters are loaded; encoder/posterior weights are not materialized. Parameters are streamed from safetensors into the FP32 runtime.
+- Not yet locally executed; validate tensor-key coverage, exact output sample count, finite waveform and audible decode before claiming FL2VA audio success.
