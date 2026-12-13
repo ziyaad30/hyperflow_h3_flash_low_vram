@@ -923,3 +923,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/block_mapping.py` to remap compact GGUF block namespaces to logical transformer positions from an explicit dropped-block list.
 - Requires the exact 3 omitted positions for the 47-stored/50-logical layout; it intentionally refuses to guess them.
 - Runtime stack assembly can now use the correct mapping once the checkpoint's dropped-block metadata is extracted.
+
+
+## Stage 113 — packed transformer forward orchestrator added
+
+- Added `engine/forward.py`, connecting input projections/refiner, packed layout, two-time embedding, RoPE, streamed block execution, final norm and both output heads.
+- Uses an injected one-block-at-a-time callback and explicit compact-to-logical block mapping to avoid loading the complete stack at once.
+- Actual checkpoint execution is still blocked on exact top-level GGUF tensor mapping and the dropped-block metadata. No local model execution has been claimed.
