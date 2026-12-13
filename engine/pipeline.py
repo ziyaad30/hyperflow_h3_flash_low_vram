@@ -163,17 +163,19 @@ def generate_h3_fl2va(
             posterior_mode=settings.KEYFRAME_POSTERIOR_MODE,
             encode_seed=settings.KEYFRAME_ENCODE_SEED,
         )
-        for keyframe in keyframes:
-            condition_latents.append(
-                encoder.encode_condition(
-                    keyframe,
-                    on_progress=on_video_encoder_progress,
-                    should_abort=should_abort,
+        try:
+            for keyframe in keyframes:
+                condition_latents.append(
+                    encoder.encode_condition(
+                        keyframe,
+                        on_progress=on_video_encoder_progress,
+                        should_abort=should_abort,
+                    )
                 )
-            )
-        encoder.close()
-        del encoder
-        _release_cuda()
+        finally:
+            encoder.close()
+            del encoder
+            _release_cuda()
 
     generator = torch.Generator(device="cpu")
     generator.manual_seed(int(seed))
@@ -230,23 +232,31 @@ def generate_h3_fl2va(
         tile_size=settings.VIDEO_TILE_SIZE,
         tile_overlap_min=settings.VIDEO_TILE_OVERLAP,
     )
-    video = video_decoder.decode(
-        denoised.video_latents, on_layer=on_video_layer, should_abort=should_abort
-    )
+    try:
+        video = video_decoder.decode(
+            denoised.video_latents, on_layer=on_video_layer, should_abort=should_abort
+        )
+    finally:
+        del video_decoder
+        _release_cuda()
     if not torch.isfinite(video).all():
         raise FloatingPointError("video VAE returned non-finite frames")
     if video.shape[2] != geometry.aligned_frames:
         raise RuntimeError(
             f"video VAE decoded {video.shape[2]} frames; expected {geometry.aligned_frames}"
         )
-    del video_decoder, denoised
+    del denoised
     _release_cuda()
 
     report_stage("audio_decoding")
     audio_decoder = H3AudioVAEDecoder(settings.AUDIO_VAE, device=device)
-    audio = audio_decoder.decode(
-        audio_latents, on_progress=on_audio_progress, should_abort=should_abort
-    )
+    try:
+        audio = audio_decoder.decode(
+            audio_latents, on_progress=on_audio_progress, should_abort=should_abort
+        )
+    finally:
+        del audio_decoder
+        _release_cuda()
     if not torch.isfinite(audio).all():
         raise FloatingPointError("audio VAE returned non-finite samples")
     expected_samples = geometry.audio_latents * 800
@@ -254,7 +264,7 @@ def generate_h3_fl2va(
         raise RuntimeError(
             f"audio VAE decoded {audio.shape[-1]} samples; expected {expected_samples}"
         )
-    del audio_latents, audio_decoder
+    del audio_latents
     _release_cuda()
 
     report_stage("complete")
