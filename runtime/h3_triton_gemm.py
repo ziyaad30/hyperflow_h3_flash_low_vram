@@ -1,5 +1,7 @@
 """Standalone Q4_K/Q6_K Triton fused decode+linear kernels (SM75 compatible)."""
 from __future__ import annotations
+import warnings
+
 import numpy as np
 import torch
 import triton
@@ -70,10 +72,18 @@ def triton_linear(x:torch.Tensor, ref, rows:int, cols:int)->torch.Tensor:
     raw_np=np.ascontiguousarray(np.asarray(ref.tensor.data,dtype=np.uint8).reshape(rows,-1))
     expected=rows*(cols//256)*block_bytes
     if raw_np.nbytes!=expected: raise ValueError(f"packed tensor size mismatch: {ref.name}")
-    # GGUF payloads are memory-mapped. Share the read-only NumPy view and
-    # transfer it directly to CUDA; do not create a second full-size host copy.
-    # The Triton kernel only reads RAW, so the mapped source is never mutated.
-    raw=torch.from_numpy(raw_np.reshape(-1)).to(device=x.device)
+    # GGUF payloads are read-only memory maps. The tensor is used only as a
+    # source for the host-to-device copy; neither PyTorch nor Triton writes to
+    # this CPU view. Suppress only PyTorch's generic non-writable-array warning
+    # at this exact, read-only conversion point (avoid an 8+ GiB host copy).
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="The given NumPy array is not writable.*",
+            category=UserWarning,
+        )
+        raw = torch.from_numpy(raw_np.reshape(-1))
+    raw = raw.to(device=x.device)
     del raw_np
     y=torch.empty((m.shape[0],rows),device=x.device,dtype=torch.float32)
     nb=cols//256
