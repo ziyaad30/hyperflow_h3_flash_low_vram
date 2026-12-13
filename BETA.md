@@ -618,3 +618,14 @@ GTX 1650: full block-10 forward passed at 2048 tokens with finite `[2048,5376]` 
 Run `debug/82_block10_integrated_forward_4096.py` for the final planned sequence-capacity check. Afterward, shift to validation of other real transformer blocks.
 
 - 2026-12-13: Stage 81 passed; Stage 82 pushed.
+
+
+### Stage 82 — integrated block-10 forward at 4096 tokens: PASS
+
+GTX 1650: full block-10 forward passed at 4096 tokens; finite `[4096,5376]` output, 0.6965 s, peak allocated VRAM 1806.97 MiB. This is the final planned sequence-length test.
+
+### Stage 83 — all-block factor map: AWAITING TEST
+
+Run `debug/83_all_block_factor_map.py`. It reports compact grouped factor ranks and quant types for all transformer blocks, enabling correct generic block loading.
+
+- 2026-12-13: Stage 82 passed; sequence ladder closed; Stage 83 pushed.
