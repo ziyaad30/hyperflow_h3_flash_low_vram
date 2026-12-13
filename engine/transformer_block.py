@@ -12,7 +12,7 @@ import torch.nn.functional as F
 Tensor = torch.Tensor
 ProjectFn = Callable[[str, Tensor], Tensor]
 AttentionFn = Callable[[Tensor, Tensor, Tensor], Tensor]
-RopeFn = Callable[[Tensor, Tensor], tuple[Tensor, Tensor]]
+RopeFn = Callable[[Tensor, Tensor, Tensor, Tensor], tuple[Tensor, Tensor]]
 
 @dataclass(frozen=True)
 class BlockWeights:
@@ -92,7 +92,7 @@ class MiniMaxH3HyperFlowBlock:
         v = v.reshape(-1, self.heads, self.head_dim)
         q = qk_rms_norm(q, self.weights.q_norm_weight, self.eps)
         k = qk_rms_norm(k, self.weights.k_norm_weight, self.eps)
-        q, k = self.apply_rope(q, k)
+        q, k = self.apply_rope(q, k, inputs.rope_cos, inputs.rope_sin)
         a = self.attention(q, k, v).reshape(x.shape[0], -1)
         a = self.project("attn.out_proj", a)
         if a.shape != x.shape:
@@ -110,3 +110,30 @@ class MiniMaxH3HyperFlowBlock:
         if mlp.shape != h.shape:
             raise ValueError("MLP fc2 must return [tokens,5376]")
         return h + gate * mlp
+
+
+class MiniMaxH3HyperFlowTransformer:
+    """Logical-index-preserving stack; absent/dropped blocks are identity."""
+    def __init__(self, blocks: dict[int, MiniMaxH3HyperFlowBlock],
+                 *, logical_block_count: int = 47,
+                 dropped_blocks: tuple[int, ...] = ()):
+        self.logical_block_count = logical_block_count
+        self.dropped_blocks = frozenset(int(i) for i in dropped_blocks)
+        if logical_block_count <= 0:
+            raise ValueError("logical_block_count must be positive")
+        if any(i < 0 or i >= logical_block_count for i in self.dropped_blocks):
+            raise ValueError("dropped block index outside logical stack")
+        expected = set(range(logical_block_count)) - self.dropped_blocks
+        if set(blocks) != expected:
+            raise ValueError("block map must contain every retained logical index exactly once")
+        self.blocks = dict(blocks)
+
+    def __call__(self, inputs: BlockInputs) -> Tensor:
+        hidden = inputs.hidden
+        for index in range(self.logical_block_count):
+            block = self.blocks.get(index)
+            if block is not None:
+                block_inputs = BlockInputs(hidden, inputs.temb, inputs.modality_ids,
+                                           inputs.rope_cos, inputs.rope_sin)
+                hidden = block(block_inputs)
+        return hidden
