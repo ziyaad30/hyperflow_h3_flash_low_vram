@@ -1460,3 +1460,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - ClipProj validates and loads `W [2560,5120]`, input/output calibration vectors and `sink_out [5120]`; it applies input normalization, the learned projection, output denormalization, then replaces token 0 with the learned sink vector.
 - The adapter accepts the existing custom llama-cpp block-24 capture as a callback. It deliberately does not guess the custom Python binding's underlying context-pointer access.
 - Known local model locations remain under `models/text_encoders/Qwen3VL-4B-Instruct-Q4_K_M.gguf` and `models/clip_projections/mmh3-4b-ClipProj-v3.1.safetensors`. The returned `[tokens,5120]` conditioning is ready for `denoise_h3_fl2va`.
+
+
+## Stage 120 — standalone LightVAE-Lite INT8 ConvRot video decoder
+
+- Added `runtime/h3_vae_int8.py` implementing the checkpoint's tensorwise W8A8 ConvRot linear: normalized regular Hadamard rotation (group 256), per-row activation quantization, per-output weight scales, int32 GEMM, and FP32 dequantization. Unsupported INT8 GEMM paths fall back to a per-layer dequantized linear.
+- Extended the existing Triton online-softmax attention kernel to support 64D heads as well as the DiT's 128D heads.
+- Added `runtime/h3_video_decoder.py`: standalone 36-layer ViT3D decoder, streamed one decoder block at a time from safetensors, spatial tile blending (256px tiles / 64px minimum overlap), and the H3 temporal chunk/overlap plan (17-frame chunks, three-frame drop).
+- Decoder output is stitched on CPU to keep full-frame video buffers off the 4GB GPU. No ComfyUI imports are used. The runtime expects the selected `models/vae/minimax_h3_lightvae_lite_vae_int8_convrot.safetensors` checkpoint.
+- This is an implementation, not yet locally executed. The first VAE invocation must verify checkpoint key/dtype compatibility, INT8 GEMM support/performance on SM75, and decoded frame count/quality.
