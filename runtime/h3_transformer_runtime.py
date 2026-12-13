@@ -107,22 +107,29 @@ class H3BlockRuntime:
             k_norm_weight=_aux_tensor(shared["k_norm"], (head_dim,), self.device, self.dispatch.host_auxiliary),
         )
 
+        # Capture dispatch directly, not self. Capturing self creates a
+        # runtime -> block -> project closure -> runtime cycle and delays
+        # release of each block's CUDA weights until cyclic garbage collection.
+        dispatch = self.dispatch
+
         def project(name: str, x: torch.Tensor) -> torch.Tensor:
             if name == "qkv":
-                return torch.cat(self.dispatch.project_qkv(x), dim=-1)
+                return torch.cat(dispatch.project_qkv(x), dim=-1)
             if name == "attn.out_proj":
-                return apply_linear(x, self.dispatch.out)
+                return apply_linear(x, dispatch.out)
             if name == "mlp.fc1":
-                return apply_linear(x, self.dispatch.fc1)
+                return apply_linear(x, dispatch.fc1)
             if name == "mlp.fc2":
-                return apply_linear(x, self.dispatch.fc2)
+                return apply_linear(x, dispatch.fc2)
             raise KeyError(f"unknown H3 projection: {name}")
 
         if attention_backend not in ("sdpa", "triton"):
             raise ValueError("attention_backend must be 'sdpa' or 'triton'")
 
+        backend = attention_backend
+
         def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-            if attention_backend == "triton" and q.is_cuda:
+            if backend == "triton" and q.is_cuda:
                 return triton_attention(q, k, v)
             qh = q.permute(1, 0, 2).unsqueeze(0)
             kh = k.permute(1, 0, 2).unsqueeze(0)
