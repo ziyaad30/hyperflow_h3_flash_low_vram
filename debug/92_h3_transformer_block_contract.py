@@ -27,7 +27,7 @@ def main():
             scores = torch.einsum("thd,shd->hts",q,k) / (dim ** 0.5)
             probs = scores.softmax(-1)
             return torch.einsum("hts,shd->thd",probs,v)
-        def rope(q,k): return q,k
+        def rope(q,k,cos,sin): return q,k
         et, er = w(tokens,16), w(tokens,16)
         temb = hyperflow_two_time_embedding(et,er,0.25)
         block = MiniMaxH3HyperFlowBlock(weights,project,attention,rope)
