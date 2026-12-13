@@ -10,6 +10,7 @@ Standalone MiniMax-H3 HyperFlow Flash FL2VA generation for a 4 GB CUDA GPU. The 
 - Two-layer text token refiner and streamed one-block-at-a-time DiT execution.
 - Video patchification, H3 frame alignment (17n+5), 40 Hz audio latent geometry and independent Euler updates.
 - Qwen3-VL-4B block-24 to 5120D ClipProj adapter.
+- Standalone metadata-driven LightVAE-Lite first/last keyframe encoder with streamed FP16 residual/downsample modules.
 - Standalone tiled/temporal-chunked LightVAE-Lite ViT3D video decoder with INT8 ConvRot linears.
 - Standalone FP32 H3 BigVGAN audio decoder and FFmpeg MP4 muxer.
 
@@ -28,29 +29,23 @@ The custom llama-cpp-python build exposing block-24 hidden-state capture is inte
 
 ## Python entry point
 
-The existing Qwen capture callback is wrapped by the ClipProj adapter, then passed into the generation pipeline:
+The default pipeline uses the custom llama-cpp `llama_get_layer_output` binding for Qwen3-VL block-24 capture, then applies the ClipProj adapter. A custom `text_conditioner` can still be supplied when needed.
 
 ```python
 from management import settings
-from runtime.h3_text_conditioning import H3ClipProjection, H3TextConditioner
 from engine.pipeline import generate_h3_fl2va
 from runtime.h3_media_writer import write_h3_mp4
 
-projection = H3ClipProjection(settings.CLIP_PROJECTION, device=settings.DEVICE)
-text_conditioner = H3TextConditioner(capture_block24, projection)
-
 result = generate_h3_fl2va(
     prompt="A cinematic scene with natural environmental audio",
-    text_conditioner=text_conditioner,
     num_frames=73,
     width=512,
     height=288,
     num_inference_steps=6,
     seed=1234,
+    image=first_frame,       # optional first keyframe
+    last_image=last_frame,   # optional last keyframe
 )
-
-# Optional FL2VA keyframes (first frame is stretched; last frame is center-cropped):
-# result = generate_h3_fl2va(..., image=first_frame, last_image=last_frame)
 
 write_h3_mp4(
     result.video,
@@ -61,9 +56,8 @@ write_h3_mp4(
 )
 ```
 
-`capture_block24` is the project's existing custom llama-cpp Qwen3-VL-4B capture function. It must return the hidden state from block 24 with shape `[tokens,2560]` or `[1,tokens,2560]`.
+The Qwen capture requires the custom llama-cpp-python build exposing `llama_get_layer_output`; the pipeline checks for it when capturing. The separate LightVAE-Lite encoder checkpoint handles optional first/last images (first frame stretched, last frame center-cropped). Its posterior-mean path is the default; `management/settings.py` can select posterior sampling instead.
 
-Frame counts are rounded up to the VAE's exact 17n+5 temporal cadence. The 512×288 default canvas is a multiple of 32. The pipeline does not impose a fixed maximum inference-step count; canonical upstream sigma grids are available for 4, 6 and 8 steps, while custom sigma sequences are supported by the schedule API.
 
 ## Verification status
 
