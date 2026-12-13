@@ -545,3 +545,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 76 — AWAITING TEST
 
 - Added `debug/76_block10_swiglu_mlp_composition.py` to run the actual block-10 factorised Q4_K FC1 → SwiGLU → Q6_K FC2 path on 256 CUDA tokens, checking intermediate dimensions and finite output.
+
+
+### Stage 76 — PASS
+
+- Real block-10 factorised Q4_K FC1 and Q6_K FC2 composed through SwiGLU successfully at 256 tokens. Output `[256,5376]` finite; peak VRAM 176.06 MiB; runtime 0.0952 s.
+
+### Stage 77 — AWAITING TEST
+
+- Added `debug/77_block10_integrated_forward.py` for the integrated actual-weight block-10 forward: AdaLN, factorised QKV, QK RMSNorm, 3-axis partial RoPE, noncausal attention, output projection, SwiGLU and gated residuals at 128 tokens.
