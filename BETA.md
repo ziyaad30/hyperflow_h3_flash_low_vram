@@ -1163,3 +1163,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Scratch memory is local to each invocation; no cross-call shared buffer or full-weight GPU cache was introduced. Sampler, transformer, quantization math and tile geometry are unchanged.
 - Commit: `e41bec0d4d53897a69ae8d88c083bf7a016f215a`.
 - Status: pushed; local CUDA validation and full-generation comparison pending. Performance impact remains unmeasured.
+
+
+### Krea-style runtime — cross-step activation cleanup and in-place sampler update (2026-12-13)
+
+- The denoising loop now deletes the previous transformer output immediately after updating both modalities, before constructing the next step's packed transformer activations. This releases the previous packed hidden state and velocity tensors earlier.
+- Added opt-in in-place latent updates and enabled them only in the generation loop. It avoids cloning full video/audio latent-row tensors each step while preserving conditioning rows; external callers retain the original non-mutating default.
+- Sampler arithmetic and schedules are unchanged. Hardware validation remains pending.
+- Commits: `d6bc590`, `44aa8b0`.
