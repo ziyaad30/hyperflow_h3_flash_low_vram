@@ -448,3 +448,12 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 65 — query-tiled attention compile failure
 
 - Triton compilation failed at the dot operation even after reducing tile/warp resources. Exact lowering cause is not established from the truncated diagnostic. Stage 66 uses explicit FP32 reductions with 4x16 tiles at 256 tokens.
+
+
+## Stage 66 — query-tiled online-softmax reduction attention: PASS
+
+- GTX 1650 / SM75, 256 tokens, query tile 4, key tile 16. Max abs error `9.53674e-7`, RMSE `5.23322e-8`, median kernel `17.723 ms`. Explicit FP32 reductions compile and match PyTorch SDPA. This is the current safe query-tiled baseline after the Stage 64 shared-memory and Stage 65 dot-compilation failures.
+
+## Stage 67 — query-tiled reduction attention at 512 tokens: AWAITING TEST
+
+- Added `debug/67_triton_query_tiled_reduction_attention_512_tokens.py`, preserving the Stage 66 kernel and tile configuration while increasing only sequence length to 512. Three timed repeats; compact JSON output.
