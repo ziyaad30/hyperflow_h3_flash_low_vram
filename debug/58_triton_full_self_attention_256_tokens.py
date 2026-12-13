@@ -13,19 +13,19 @@ HEAD_DIM = 128
 REPEATS = 5
 
 @triton.jit
-def attention(Q, K, V, O, T: tl.constexpr, D: tl.constexpr, BK: tl.constexpr, BD: tl.constexpr):
+def attention(Q, K, V, O, T: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BK: tl.constexpr, BD: tl.constexpr):
     qrow = tl.program_id(0)
     head = tl.program_id(1)
     ks = tl.arange(0, BK)
     ds = tl.arange(0, BD)
-    q = tl.load(Q + (qrow * HEADS + head) * D + ds, ds < D, 0).to(tl.float32)
-    base = head * T * D
-    kp = K + base + ks[:, None] * D + ds[None, :]
+    q = tl.load(Q + (qrow * H + head) * D + ds, ds < D, 0).to(tl.float32)
+    base = head * D
+    kp = K + base + ks[:, None] * (H * D) + ds[None, :]
     vp = V + base + ks[:, None] * D + ds[None, :]
     mask = (ks[:, None] < T) & (ds[None, :] < D)
     k = tl.load(kp, mask, 0).to(tl.float32)
     v = tl.load(vp, mask, 0).to(tl.float32)
-    scores = tl.sum(k * q[None, :], axis=1) * (1.0 / tl.sqrt(float(D)))
+    scores = tl.sum(k * q[None, :], axis=1) * (1.0 / tl.sqrt(D))
     scores = tl.where(ks < T, scores, -float('inf'))
     probs = tl.exp(scores - tl.max(scores, axis=0))
     probs = probs / tl.sum(probs, axis=0)
@@ -45,7 +45,7 @@ def main():
         ref = F.scaled_dot_product_attention(q, k, v, is_causal=False).permute(0, 2, 1, 3)
         grid = (TOKENS, HEADS)
         bk, bd = triton.next_power_of_2(TOKENS), triton.next_power_of_2(HEAD_DIM)
-        attention[grid](qh, kh, vh, out, TOKENS, HEAD_DIM, bk, bd, num_warps=8)
+        attention[grid](qh, kh, vh, out, TOKENS, HEADS, HEAD_DIM, bk, bd, num_warps=8)
         torch.cuda.synchronize()
         torch.testing.assert_close(out, ref, atol=2e-4, rtol=2e-4)
         timings = []
