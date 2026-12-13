@@ -1175,3 +1175,8 @@ The first manifest run reported 30 fused and 17 incomplete layouts with all proj
 Corrected Stage 90 run found all 47 block namespaces, no missing shared tensors, and four layout families: 29 fused/dense/dense/dense; 16 factorized/factorized/factorized/factorized; one factorized/factorized/factorized/dense; one fused/dense/dense/factorized. Quantization maps consistently: block 0 all Q6_K; blocks 1–2 and 4–44 use Q4_K attention/FC1 with Q6_K FC2 (except block 3 fused Q4_K attention/FC1); block 45 all Q6_K; block 46 Q6_K fused attention/FC1 and factorized Q6_K FC2. No shared tensors are missing.
 
 The initial corrected output reported factor ranks using `shape[0]`, which is the input axis in GGUF's reversed dimension order. Updated Stage 90 to use `shape[-1]` for the down-factor rank. Layout/quant census is already valid; rerun to verify corrected rank metadata before freezing the dispatch manifest.
+
+
+### Stage 90 — all-block dispatch census and rank validation
+
+The rerun confirms all 47 blocks and all shared tensors. Layout counts: 29 fused/dense/dense/dense, 16 fully factorized, one factorized/factorized/factorized/dense, and one fused/dense/dense/factorized. QKV factor ranks are now correctly reported (e.g. block 1 Q/K/V 768/768/1024; block 2 1792/1792/1792; ranks vary by block). The rerun exposed a remaining diagnostic-only bug: the generic out/FC1/FC2 rank reader still used `shape[0]`; it has now been corrected to `shape[-1]`, consistent with the QKV rank reader. Rerun Stage 90 once more to validate all six factor ranks before using the manifest in a loader. The census itself is valid; no missing shared tensors or unsupported layouts were found.
