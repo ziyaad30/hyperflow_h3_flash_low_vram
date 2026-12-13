@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import wave
 from pathlib import Path
+from collections.abc import Callable
 
 import numpy as np
 import torch
@@ -20,6 +21,8 @@ def write_h3_mp4(
     sample_rate: int = 32000,
     ffmpeg_path: str | None = None,
     crf: int = 18,
+    on_frame: Callable[[int, int], None] | None = None,
+    should_abort: Callable[[], bool] | None = None,
 ) -> Path:
     """Mux CPU/GPU decoded H3 tensors into H.264/AAC MP4 without latent intermediates."""
     if video.ndim != 5 or video.shape[0] != 1 or video.shape[1] != 3:
@@ -74,17 +77,22 @@ def write_h3_mp4(
             try:
                 assert process.stdin is not None
                 for frame_index in range(frames):
+                    if should_abort is not None and should_abort():
+                        raise InterruptedError("H3 MP4 writing cancelled")
                     frame = (
                         video[0, :, frame_index].detach().float().cpu()
                         .permute(1, 2, 0).clamp(0, 1).mul(255)
                         .round().to(torch.uint8).contiguous()
                     )
                     process.stdin.write(frame.numpy().tobytes())
+                    if on_frame is not None:
+                        on_frame(frame_index + 1, frames)
                 process.stdin.close()
                 code = process.wait()
             except Exception:
                 process.kill()
                 process.wait()
+                output.unlink(missing_ok=True)
                 raise
             if code != 0:
                 stderr_file.seek(0, 2)
