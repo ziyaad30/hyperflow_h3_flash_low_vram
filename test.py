@@ -1,8 +1,7 @@
-"""Small end-to-end MiniMax-H3 FL2VA smoke test.
+"""Small end-to-end MiniMax-H3 FL2VA quality smoke test.
 
-Run this file directly from the IDE. Uses 22 frames, 512x288 and one
-explicit custom Euler interval (1.0 -> 0.0); this is a plumbing test,
-not a canonical one-step HyperFlow quality preset.
+Run directly from the IDE. Uses the official 4-step HyperFlow schedule
+at 256x256 so the first visual check stays small and inexpensive.
 """
 from __future__ import annotations
 
@@ -16,21 +15,17 @@ from management import settings
 
 PROMPT = "A small red kite flying slowly across a clear blue sky."
 FRAMES = 22
-WIDTH = 512
-HEIGHT = 288
-STEPS = 1
+WIDTH = 256
+HEIGHT = 256
+STEPS = 4
 SEED = 1234
 # User-adjustable host RAM working-set trim cadence (in completed blocks).
 # Try 4, 7, 10, or 14 and compare the trim reports; must be >= 1.
 TRIM_BLOCK_INTERVAL = 7
-# The official model grids are 4/6/8-step only. This explicit two-point
-# schedule makes a deliberate one-interval smoke test without inventing
-# a canonical one-step preset.
-SMOKE_SIGMAS = (1.0, 0.0)
 # Keep test renders with this test project, not the model installation.
 # Change this path to choose another destination.
 OUTPUT_DIR = Path(__file__).resolve().parent / "videos"
-OUTPUT = OUTPUT_DIR / "smoke_22frames_1step.mp4"
+OUTPUT = OUTPUT_DIR / "smoke_22frames_4steps_256x256.mp4"
 
 
 def report(event: str, **values) -> None:
@@ -75,7 +70,7 @@ def main() -> int:
             width=WIDTH,
             height=HEIGHT,
             num_inference_steps=STEPS,
-            sigma_sequence=SMOKE_SIGMAS,
+            # None selects the official canonical grid for STEPS (4/6/8).
             seed=SEED,
             on_stage=on_stage,
             on_denoise_step=on_step,
