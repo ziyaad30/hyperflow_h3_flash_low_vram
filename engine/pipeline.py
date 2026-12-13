@@ -10,10 +10,16 @@ import torch
 from gguf import GGUFReader
 
 from engine.generation import denoise_h3_fl2va
-from engine.request import H3RequestGeometry, prepare_h3_fl2va_request
+from engine.request import (
+    H3RequestGeometry,
+    prepare_h3_fl2va_request,
+    prepare_h3_keyframes,
+)
 from runtime.h3_audio_decoder import H3AudioVAEDecoder
 from runtime.h3_model_loader import load_h3_top_level_weights
+from runtime.h3_text_conditioning import H3TextConditioner, H3TextConditioning
 from runtime.h3_video_decoder import H3LightVAELiteVideoDecoder
+from runtime.h3_video_encoder import H3LightVAELiteVideoEncoder
 from management import settings
 
 
@@ -25,7 +31,7 @@ class H3GenerationResult:
     sample_rate: int
 
 
-TextConditioner = Callable[[str], torch.Tensor]
+TextConditioner = Callable[..., object]
 
 
 def _require_file(path: Path, label: str) -> None:
@@ -45,6 +51,8 @@ def generate_h3_fl2va(
     prompt: str,
     text_conditioner: TextConditioner,
     num_frames: int,
+    image=None,
+    last_image=None,
     width: int = settings.DEFAULT_WIDTH,
     height: int = settings.DEFAULT_HEIGHT,
     num_inference_steps: int = settings.DEFAULT_INFERENCE_STEPS,
@@ -55,15 +63,16 @@ def generate_h3_fl2va(
     stochastic_sampling: bool = False,
     update_form: str = "blend",
     on_denoise_step: Callable[[int, int], None] | None = None,
+    on_video_encoder_progress: Callable[[int, int, int], None] | None = None,
     on_video_layer: Callable[[int], None] | None = None,
     on_audio_progress: Callable[[int, int, int], None] | None = None,
     should_abort: Callable[[], bool] | None = None,
 ) -> H3GenerationResult:
-    """Generate and decode a complete text-to-video-and-audio H3 sample.
+    """Generate H3 FL2VA from text, optional first/last keyframes, and audio.
 
-    The Qwen3-VL-4B block-24 encoder is supplied through text_conditioner,
-    allowing the user's custom llama-cpp capture build to remain independent.
-    The DiT GGUF is released before either VAE is loaded.
+    For image-conditioned requests, text_conditioner must expose Qwen3-VL
+    block-24 vision capture and return image/text token tags through
+    H3TextConditioner.encode (or the equivalent H3TextConditioning object).
     """
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
@@ -79,23 +88,72 @@ def generate_h3_fl2va(
         _require_file(path, label)
     _require_file(settings.CLIP_PROJECTION, "Qwen/H3 ClipProj")
 
-    text_condition = text_conditioner(prompt)
+    keyframes, keyframe_anchors = prepare_h3_keyframes(
+        image=image, last_image=last_image, width=width, height=height
+    )
+    if isinstance(text_conditioner, H3TextConditioner):
+        captured = text_conditioner.encode(prompt, keyframes=keyframes)
+    elif keyframes:
+        captured = text_conditioner(prompt, keyframes=keyframes)
+    else:
+        captured = text_conditioner(prompt)
     del text_conditioner
+
+    if isinstance(captured, H3TextConditioning):
+        text_condition, text_token_tags = captured.embeddings, captured.token_tags
+    elif isinstance(captured, tuple) and len(captured) == 2:
+        text_condition, text_token_tags = captured
+    else:
+        text_condition = captured
+        if text_condition.ndim == 3:
+            token_count = text_condition.shape[1]
+        elif text_condition.ndim == 2:
+            token_count = text_condition.shape[0]
+        else:
+            raise ValueError("text conditioner must return rank-2/3 embeddings")
+        text_token_tags = torch.ones(token_count, dtype=torch.long)
+
     if text_condition.ndim == 3:
         if text_condition.shape[0] != 1:
             raise ValueError("text conditioning batch size must be one")
         text_condition = text_condition[0]
     if text_condition.ndim != 2 or text_condition.shape[-1] != 5120:
-        raise ValueError("text_conditioner must return [tokens,5120] H3 conditioning")
+        raise ValueError("text conditioner must return [tokens,5120] H3 conditioning")
+    text_token_tags = torch.as_tensor(text_token_tags, dtype=torch.long).flatten()
+    if text_token_tags.shape != (text_condition.shape[0],):
+        raise ValueError("text token tags must match the projected conditioning length")
     if not torch.isfinite(text_condition).all():
         raise FloatingPointError("text conditioner returned non-finite values")
     text_condition = text_condition.to(device=device, dtype=torch.float32)
     _release_cuda()
 
+    condition_latents = []
+    if keyframes:
+        encoder = H3LightVAELiteVideoEncoder(
+            settings.VIDEO_VAE,
+            device=device,
+            tile_size=settings.VIDEO_TILE_SIZE,
+            tile_overlap_min=settings.VIDEO_TILE_OVERLAP,
+            encode_seed=settings.KEYFRAME_ENCODE_SEED,
+        )
+        for keyframe in keyframes:
+            condition_latents.append(
+                encoder.encode_condition(
+                    keyframe,
+                    on_progress=on_video_encoder_progress,
+                    should_abort=should_abort,
+                )
+            )
+        del encoder
+        _release_cuda()
+
     generator = torch.Generator(device="cpu")
     generator.manual_seed(int(seed))
     prepared = prepare_h3_fl2va_request(
-        text_token_count=text_condition.shape[0],
+        text_token_tags=text_token_tags,
+        condition_latents=tuple(condition_latents),
+        keyframe_anchors=keyframe_anchors,
+        keyframe_noise_aug=settings.KEYFRAME_NOISE_AUG,
         num_frames=num_frames,
         width=width,
         height=height,
@@ -116,12 +174,13 @@ def generate_h3_fl2va(
         input_weights=top_weights.inputs,
         output_weights=top_weights.outputs,
         gguf_tensors=tensor_map,
-        num_latent_frames=prepared.geometry.latent_frames,
-        latent_height=prepared.geometry.latent_height,
-        latent_width=prepared.geometry.latent_width,
-        num_audio_latents=prepared.geometry.audio_latents,
+        num_latent_frames=geometry.latent_frames,
+        latent_height=geometry.latent_height,
+        latent_width=geometry.latent_width,
+        num_audio_latents=geometry.audio_latents,
         num_inference_steps=num_inference_steps,
         sigma_sequence=sigma_sequence,
+        condition_video_timestep=settings.KEYFRAME_NOISE_AUG,
         attention_backend=attention_backend,
         update_form=update_form,
         stochastic_sampling=stochastic_sampling,
@@ -130,7 +189,7 @@ def generate_h3_fl2va(
         should_abort=should_abort,
     )
     audio_latents = denoised.audio_latents
-    del top_weights, tensor_map, reader, text_condition, prepared
+    del top_weights, tensor_map, reader, text_condition, text_token_tags, prepared
     _release_cuda()
 
     video_decoder = H3LightVAELiteVideoDecoder(
@@ -162,8 +221,7 @@ def generate_h3_fl2va(
         raise RuntimeError(
             f"audio VAE decoded {audio.shape[-1]} samples; expected {expected_samples}"
         )
-    del audio_latents
-    del audio_decoder
+    del audio_latents, audio_decoder
     _release_cuda()
 
     return H3GenerationResult(
