@@ -873,3 +873,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/schedule.py`: official canonical 4/6/8-step sigma grids, video/audio sigma shifts, and packed-row (t,r) planning with conditioning video/audio rows pinned as specified by the upstream recipe.
 - The module is standalone and imports no Diffusers/HyperFlow runtime code. It rejects non-positive step counts and does not invent unsupported canonical grids.
 - Still outstanding: timestep embedding, real packed multimodal latent inputs, transformer stack mapping, two-time Euler updates, and video/audio VAE decoding. This is a sampler foundation, not an FL2VA generation pass.
+
+
+
+## Stage 106 — two-time timestep embedding implemented
+
+- Added `engine/time_embedding.py`: Diffusers-compatible 256D sinusoidal projection (cos then sin), independent current/endpoint timestep MLPs (256 → 5376 → 16), and the HyperFlow gate blend (0.25).
+- Output matches the existing block runtime's expected `temb [num_time_pairs,16]` contract. MLP weights are passed in explicitly; no unverified GGUF names are assumed.
+- Remaining integration: resolve actual checkpoint tensor names/weight mapping, then feed packed latent/text rows into the transformer and connect the two-time Euler updates and VAEs. No generation pass claimed.
