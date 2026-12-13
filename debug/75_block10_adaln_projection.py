@@ -22,10 +22,15 @@ GROUPS = 6
 
 
 def load_bf16(tensor: object, shape: tuple[int, ...]) -> torch.Tensor:
-    raw = np.asarray(tensor.data)
-    if raw.dtype != np.uint16 or raw.size != int(np.prod(shape)):
-        raise ValueError(f"unexpected BF16 storage: dtype={raw.dtype}, elements={raw.size}")
-    return torch.from_numpy(raw.copy()).view(torch.bfloat16).reshape(shape)
+    packed = np.ascontiguousarray(tensor.data)
+    expected_bytes = int(np.prod(shape)) * 2
+    if packed.dtype != np.uint8 or packed.nbytes != expected_bytes:
+        raise ValueError(
+            f"unexpected BF16 storage: dtype={packed.dtype}, bytes={packed.nbytes}, expected={expected_bytes}"
+        )
+    # GGUFReader exposes BF16 payloads as raw bytes; reinterpret little-endian 16-bit words.
+    words = packed.view("<u2").reshape(shape).copy()
+    return torch.from_numpy(words).view(torch.bfloat16)
 
 
 def main() -> int:
