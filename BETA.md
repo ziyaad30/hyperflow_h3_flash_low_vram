@@ -511,3 +511,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ## Stage 73 — query tile 8 performance comparison at 16,384 tokens: AWAITING TEST
 
 - Added `debug/73_triton_query_tiled_reduction_attention_16384_tokens_bq8.py`. Same workload and kernel, changing only query tile from 4 to 8 to measure K/V reuse and runtime on SM75.
+
+
+### Stage 73 — query tile 8 performance comparison at 16,384 tokens: PASS
+
+- GTX 1650 / SM75, 16,384 tokens, 56 heads x 128 dimensions, query tile 8 / key tile 16: max abs error `6.03497e-7`, RMSE `3.19320e-8`, median `56.9149 s`.
+- Numerically matches PyTorch SDPA. It is approximately 4.66% slower than Stage 72's query tile 4 result (`54.3786 s`); no speedup. Keep query tile 4 / key tile 16 as the validated attention baseline. No further isolated attention tile benchmarks are planned.
+
+### Next milestone — retained transformer block reconstruction
+
+- Return to the staged plan's Stage 4: map one actual retained block using the checkpoint's tensor names/shapes, source implementation and original logical indices; then validate its complete forward path from projections through normalization/RoPE, attention, MLP, modulation and residuals. Do not claim a full block until the integrated result is tested.
