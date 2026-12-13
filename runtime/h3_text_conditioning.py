@@ -73,7 +73,7 @@ class H3TextConditioner:
         self,
         capture_block24: Callable[[str], torch.Tensor],
         projection: H3ClipProjection,
-        capture_vision_block24: Callable[[str, Sequence[object]], tuple[torch.Tensor, torch.Tensor]] | None = None,
+        capture_vision_block24: Callable[[str, Sequence[object], Sequence[str]], tuple[torch.Tensor, torch.Tensor]] | None = None,
     ):
         self.capture_block24 = capture_block24
         self.capture_vision_block24 = capture_vision_block24
@@ -85,6 +85,7 @@ class H3TextConditioner:
         prompt: str,
         *,
         keyframes: Sequence[object] = (),
+        keyframe_anchors: Sequence[str] = (),
     ) -> H3TextConditioning:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
@@ -93,7 +94,9 @@ class H3TextConditioner:
                 raise RuntimeError(
                     "keyframe FL2VA needs a Qwen3-VL vision block-24 capture callback"
                 )
-            captured = self.capture_vision_block24(prompt, keyframes)
+            if len(keyframes) != len(keyframe_anchors):
+                raise ValueError("keyframes and keyframe_anchors must have matching lengths")
+            captured = self.capture_vision_block24(prompt, keyframes, keyframe_anchors)
             if not isinstance(captured, tuple) or len(captured) != 2:
                 raise TypeError("vision capture must return (hidden_states, token_tags)")
             hidden, tags = captured
