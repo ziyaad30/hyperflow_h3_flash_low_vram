@@ -61,6 +61,8 @@ def _rope_tables(ids: torch.Tensor, *, dim: int = 48, theta: float = 100.0):
 
 def _apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
     rotary = cos.shape[-1]
+    cos = cos.to(dtype=x.dtype)
+    sin = sin.to(dtype=x.dtype)
     first, second = x[..., :rotary // 2], x[..., rotary // 2:rotary]
     rotated = torch.cat((-second, first), dim=-1)
     return torch.cat((x[..., :rotary] * cos + rotated * sin, x[..., rotary:]), dim=-1)
