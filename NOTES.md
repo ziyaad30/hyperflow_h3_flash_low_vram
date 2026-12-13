@@ -1570,3 +1570,5 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Ported the same distinct memory helper to H3 as `runtime/h3_working_set.py`, with Windows working-set before/after measurements. It does not touch CUDA allocator state, the GGUF reader/index cache, or block weights.
 - Added `WORKING_SET_TRIM_BLOCK_INTERVAL = 7` in settings and wired it into the streamed H3 block runner. H3 trims after each configured interval and at the end of each 47-stored-block transformer pass (including every denoising step), reporting compact JSON RAM before/after.
 - This is a host resident-working-set reclaim request, not a guarantee of lower committed RAM or VRAM. Runtime effectiveness on this H3 workload remains to be measured.
+
+- The IDE-run `test.py` exposes `TRIM_BLOCK_INTERVAL = 7` at the top; edit it to compare different positive intervals without modifying runtime files. The selected value is applied to the pipeline settings before generation and printed as a config event.
