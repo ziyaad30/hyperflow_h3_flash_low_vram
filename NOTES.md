@@ -1073,3 +1073,8 @@ The full real-weight block-10 path passed at 512 tokens on the GTX 1650. Output 
 ### Stage 80 — integrated block-10 forward at 1024 tokens: PASS
 
 The complete real-weight block-10 path passed at 1024 tokens on the GTX 1650. Output `[1024,5376]` finite; runtime 0.1848 s; peak allocated VRAM 608.53 MiB. Relative to 512 tokens, peak allocation rose 202.08 MiB and runtime 0.0659 s. Stage 81 advances to 2048 tokens to continue checking attention memory scaling.
+
+
+### Stage 81 — integrated block-10 forward at 2048 tokens: PASS
+
+The complete real-weight block-10 forward passed at 2048 tokens on the GTX 1650. Output `[2048,5376]` finite; runtime 0.3349 s; peak allocated VRAM 1006.67 MiB. Relative to 1024 tokens, peak allocation rose 398.14 MiB and runtime 0.1501 s. Stage 82 advances to 4096 tokens. This sequence-length ladder validates one block only; after this capacity check, return to architectural validation across additional actual blocks rather than continuing an open-ended token sweep.
