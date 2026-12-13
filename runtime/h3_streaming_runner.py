@@ -9,6 +9,7 @@ import torch
 from runtime.h3_working_set import trim_process_working_set
 
 from engine.transformer_block import BlockInputs
+from runtime.h3_block_loader import H3BlockDispatch
 from runtime.h3_transformer_runtime import H3BlockRuntime
 
 
@@ -31,6 +32,10 @@ class H3StreamingBlockRunner:
         if isinstance(trim_block_interval, bool) or int(trim_block_interval) <= 0:
             raise ValueError("trim_block_interval must be a positive integer")
         self.trim_block_interval = int(trim_block_interval)
+        # Cache metadata-only dispatch objects for the lifetime of the GGUF
+        # reader. TensorRefs keep mmap-backed projection payloads; no matrix
+        # is decoded or copied to CUDA by constructing this cache.
+        self.dispatches: dict[int, H3BlockDispatch] = {}
 
     @torch.no_grad()
     def __call__(
@@ -41,11 +46,16 @@ class H3StreamingBlockRunner:
     ) -> torch.Tensor:
         if stored_index < 0 or logical_index < 0:
             raise ValueError("stored and logical block indices must be non-negative")
+        dispatch = self.dispatches.get(stored_index)
+        if dispatch is None:
+            dispatch = H3BlockDispatch(self.tensors, stored_index)
+            self.dispatches[stored_index] = dispatch
         runtime = H3BlockRuntime(
             self.tensors,
             stored_index,
             device=self.device,
             attention_backend=self.attention_backend,
+            dispatch=dispatch,
         )
         try:
             output = runtime(inputs)
