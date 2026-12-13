@@ -98,11 +98,15 @@ class H3Int8ConvRotLinear:
             if pad:
                 xq = F.pad(xq, (0, 0, 0, pad))
                 x_scale = F.pad(x_scale, (0, 0, 0, pad))
-            wt = self.weight.t().contiguous()
-            acc = torch._int_mm(xq, wt)[:rows]
-            out = acc.float() * x_scale[:rows] * self.weight_scale.t()
-            if self.bias is not None:
-                out = out + self.bias
+            try:
+                wt = self.weight.t().contiguous()
+                acc = torch._int_mm(xq, wt)[:rows]
+                out = acc.float() * x_scale[:rows] * self.weight_scale.t()
+                if self.bias is not None:
+                    out = out + self.bias
+            except (RuntimeError, NotImplementedError):
+                dense = self.weight.float() * self.weight_scale
+                out = F.linear(x2, dense, self.bias)
         else:
             dense = self.weight.float() * self.weight_scale
             out = F.linear(x2, dense, self.bias)
