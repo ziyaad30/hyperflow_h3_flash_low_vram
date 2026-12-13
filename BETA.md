@@ -1081,9 +1081,17 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Performance is not accepted: one 47-block denoising pass took 326.5 s. Next optimization work must profile quantized weight transfer/decode, projection GEMM, attention and block dispatch separately, then target the dominant cost without adding synchronization to the hot path.
 
 
-## Stage 134 — critical SwiGLU checkpoint-order fix pushed; validation pending
+## Stage 134 — SwiGLU ordering correction (verification outstanding)
 
-- Found and corrected the fused FC1 half-order mismatch in both the main transformer and the two-layer token refiner.
-- MiniMax-H3 GGUF stores [gate, value]; the correct activation is SiLU(gate) * value. The previous standalone HyperFlow implementation used the reverse order.
-- Both paths now call the shared h3_swiglu implementation. Added tests/test_swiglu_order.py as a regression test.
-- This corrects a confirmed transformer-math defect, not a VAE or sampler change. Awaiting the user's next 256×256, 4-step output; no generation pass is claimed yet.
+- Added a shared [gate, value] SwiGLU helper to the transformer and token refiner.
+- The initial ordering decision was based on the separate LowVRAM-MiniMax-H3 repository, which uses a different GGUF. That is not sufficient evidence for HyperFlow H3. HyperFlow's own FC1 ordering still needs independent verification against its checkpoint/conversion source.
+- The helper unit test verifies only the chosen operation, not the checkpoint-specific ordering.
+- User reports the one-step run no longer produces pure noise. Visual quality and the correctness of this ordering remain unconfirmed.
+
+
+## Stage 135 — LightVAE-Lite spatial RoPE tile correction
+
+- User reports visible spatial tiles in HyperFlow's decoded video; the VAE in the separate LowVRAM-MiniMax-H3 project decodes smoothly.
+- Found a concrete implementation difference: the working H3 video decoder uses 2D spatial RoPE over (height, width), while HyperFlow's decoder had included time and used 3D RoPE coordinates for every spatial tile.
+- Updated HyperFlow runtime/h3_video_decoder.py to use 2D spatial IDs and two-axis RoPE. Kept its own checkpoint loading, INT8 ConvRot layers, tile blending, and temporal chunking intact.
+- Commit: 5afd11c. Validation pending; the next user decode determines whether this removes the visible tile boundaries.
