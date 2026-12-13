@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import torch
 
 from engine.layout import patchify_video_latents
+from engine.random import randn_tensor
 
 
 @dataclass(frozen=True)
@@ -34,12 +35,12 @@ def initialize_h3_latents(
     if any(int(v) <= 0 for v in dimensions):
         raise ValueError("all latent dimensions and channel counts must be positive")
     device = torch.device(device)
-    video = torch.randn(
+    video = randn_tensor(
         (1, video_channels, num_latent_frames, latent_height, latent_width),
         generator=generator, device=device, dtype=torch.float32,
     )
     video_patches = patchify_video_latents(video, patch_size)
-    audio = torch.randn(
+    audio = randn_tensor(
         (num_audio_latents * audio_channels, audio_latent_channels),
         generator=generator, device=device, dtype=torch.float32,
     )
