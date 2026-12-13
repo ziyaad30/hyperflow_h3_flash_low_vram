@@ -1647,3 +1647,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - `H3BlockRuntime` now accepts the cached dispatch while still creating active-block auxiliary tensors on CUDA for execution and releasing the runtime after the block. No all-block CUDA weight cache was introduced.
 - Commits: `7be4626` (runtime accepts cached dispatch), `115c3f4` (runner caches dispatch metadata).
 - This removes repeated dispatch reconstruction across steps. It is an architectural improvement, not yet a measured speedup. Preserve the sampler and current good-quality output. Next inspect and improve active-block auxiliary host staging/lifetime and projection transfer within the full runtime; do not send the user another tiling test.
+
+
+### Krea runtime implementation — persistent host auxiliary cache (2026-12-13)
+
+- Found repeated per-step overhead in `H3BlockRuntime`: each block execution recopied its six small BF16/F32 shared auxiliary tensors from the mmap-backed GGUF into fresh NumPy/PyTorch host allocations, then transferred them to CUDA.
+- Each cached `H3BlockDispatch` now owns a host-side auxiliary tensor cache. The first execution decodes/copies each auxiliary once; subsequent denoising steps reuse that CPU tensor and transfer only the current block's auxiliary weights to CUDA.
+- CUDA copies remain scoped to the active `H3BlockRuntime` and are released with it. No projection matrix is added to this cache; large projection weights remain mmap-backed and use the existing bounded transfer path.
+- Expected trade-off: retain a modest amount of decoded host auxiliary memory across the generation to avoid repeated host allocations/conversions. No speedup is claimed until measured.
+- Commits: `1e2686d` (per-dispatch host cache), `739e624` (runtime reuse).
+- No new diagnostic or tiling test was added. Next inspect the end-to-end activation device path and projection staging overhead; preserve the validated sampler and video output.
