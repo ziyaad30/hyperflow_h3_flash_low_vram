@@ -85,6 +85,13 @@ def generate_h3_fl2va(
     """
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
+    decoder_types = {
+        "hyperflow": H3LightVAELiteVideoDecoder,
+        "minimax": H3MiniMaxStyleVideoDecoder,
+    }
+    if video_decoder_backend not in decoder_types:
+        raise ValueError("video_decoder_backend must be 'hyperflow' or 'minimax'")
+    decoder_type = decoder_types[video_decoder_backend]
     device = torch.device(device)
     for path, label in (
         (settings.TRANSFORMER_GGUF, "transformer GGUF"),
@@ -241,13 +248,6 @@ def generate_h3_fl2va(
     audio_latents = denoised.audio_latents
     del denoised
 
-    decoder_types = {
-        "hyperflow": H3LightVAELiteVideoDecoder,
-        "minimax": H3MiniMaxStyleVideoDecoder,
-    }
-    if video_decoder_backend not in decoder_types:
-        raise ValueError("video_decoder_backend must be 'hyperflow' or 'minimax'")
-    decoder_type = decoder_types[video_decoder_backend]
     report_stage(f"video_decoding_{video_decoder_backend}")
     video_decoder = decoder_type(
         settings.VIDEO_VAE,
