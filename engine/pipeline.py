@@ -135,11 +135,13 @@ def generate_h3_fl2va(
 
     condition_latents = []
     if keyframes:
+        _require_file(settings.VIDEO_ENCODER_VAE, "LightVAE-Lite keyframe encoder")
         encoder = H3LightVAELiteVideoEncoder(
-            settings.VIDEO_VAE,
+            settings.VIDEO_ENCODER_VAE,
             device=device,
-            tile_size=settings.VIDEO_TILE_SIZE,
-            tile_overlap_min=settings.VIDEO_TILE_OVERLAP,
+            tile_size=settings.VIDEO_ENCODER_TILE_SIZE,
+            tile_overlap=settings.VIDEO_ENCODER_TILE_OVERLAP,
+            posterior_mode=settings.KEYFRAME_POSTERIOR_MODE,
             encode_seed=settings.KEYFRAME_ENCODE_SEED,
         )
         for keyframe in keyframes:
