@@ -1010,3 +1010,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Corrected text-refiner GGUF tensor names and split/fused QKV dispatch.
 - Added custom monotonic sigma schedules, non-positive-step rejection, progress/cancel callbacks, and decoded frame/sample count validation.
 - These are static implementation corrections; the local full pipeline remains unexecuted.
+
+
+## Stage 125 — bounded decode and cancellation
+
+- Added cancellation checks inside the streamed DiT and both VAE decoders, plus progress callbacks for denoising/video layers/audio resblocks.
+- MP4 output streams one converted frame at a time to avoid a second full-video RGB allocation.
+- Final frame/sample counts are checked against the derived request geometry.
