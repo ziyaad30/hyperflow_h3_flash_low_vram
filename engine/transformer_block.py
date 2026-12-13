@@ -58,7 +58,9 @@ def adaln_modulate(temb: Tensor, weights: BlockWeights, adaln_indices: Tensor,
         raise ValueError("phase must be 'msa' or 'mlp'")
     if adaln_indices.ndim != 1:
         raise ValueError("adaln_indices must be a flat packed-token index")
-    projected = F.linear(F.silu(temb), weights.adaln_weight, weights.adaln_bias)
+    activated = F.silu(temb).to(weights.adaln_weight.dtype)
+    bias = weights.adaln_bias.to(weights.adaln_weight.dtype)
+    projected = F.linear(activated, weights.adaln_weight, bias)
     projected = projected.reshape(temb.shape[0] * 3, 6, hidden_size)
     selected = projected.index_select(0, adaln_indices.long())
     offset = 0 if phase == "msa" else 3
