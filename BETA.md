@@ -895,3 +895,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/transformer_io.py` with video/audio/text input projections, optional text-refiner callback, timestep-conditioned final RMSNorm, and both modality output heads.
 - Tensor dimensions follow the H3 architecture: video patch 96, audio 32, text context 5120, transformer hidden 5376, video output 96, audio output 32.
 - Input/output weight binding remains explicit pending exact top-level GGUF tensor inventory. This is not yet a generation-ready transformer.
+
+
+## Stage 109 — text token refiner implemented
+
+- Added `engine/token_refiner.py`: two text-only transformer layers with Q/K RMSNorm, non-causal self-attention, SwiGLU, residual connections, and final RMSNorm.
+- No RoPE or AdaLN is applied in the refiner, matching the H3 architecture. Quantized projections and attention are injected from standalone runtime callbacks.
+- Tensor mapping and full pipeline integration remain outstanding.
