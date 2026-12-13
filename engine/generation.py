@@ -20,6 +20,7 @@ from engine.schedule import (
 from engine.time_embedding import HyperFlowTimeWeights
 from engine.transformer_io import InputProjectionWeights, OutputProjectionWeights
 from runtime.h3_streaming_runner import H3StreamingBlockRunner
+from runtime.h3_token_refiner_runtime import H3TokenRefinerRuntime
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,9 @@ def denoise_h3_fl2va(
     runner = H3StreamingBlockRunner(
         gguf_tensors, device=device, attention_backend=attention_backend
     )
+    text_refiner = H3TokenRefinerRuntime(
+        gguf_tensors, device=device, attention_backend=attention_backend
+    )
     stored = tuple(int(i) for i in stored_block_indices)
     dropped = tuple(int(i) for i in dropped_blocks)
 
@@ -125,6 +129,7 @@ def denoise_h3_fl2va(
             input_weights=input_weights,
             output_weights=output_weights,
             block_runner=runner,
+            text_refiner=text_refiner,
             stored_block_indices=stored,
             dropped_blocks=dropped,
             logical_block_count=50,
