@@ -1428,3 +1428,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Confirmed from the official HyperFlow H3 Flash model configuration/documentation that the FL2VA partition has 50 logical transformer layers with logical blocks 6, 21 and 22 dropped; the resulting GGUF stores 47 retained blocks.
 - Added `FL2VA_DROPPED_BLOCKS = (6, 21, 22)` and made it the default mapping for the packed FL2VA forward. Explicit overrides remain possible for other partitions.
 - The 47 compact GGUF indices map in order onto the 47 retained logical positions. This resolves the previous unknown mapping for this FL2VA checkpoint; it does not apply to the separate ref2va partition.
+
+
+## Stage 116 — GGUF-native top-level names and token-refiner runtime
+
+- Cross-checked the GGUF tensor namespace against the upstream stable-diffusion.cpp MiniMax-H3 loader. The actual names are `video_patch_proj`, `audio_patch_proj`, `condition_proj`, `time_embedder.proj_in/proj_out`, `endpoint_time_embedder.proj_in/proj_out`, and `final_layer.{norm,adaln_proj,video_out,audio_out}`.
+- Corrected `runtime/h3_model_loader.py` to bind those GGUF-native names and logical shapes instead of Diffusers module aliases.
+- Added `runtime/h3_token_refiner_runtime.py`, binding the two `token_refiner.blocks.*` layers, their fused QKV/MLP projections, norms and final norm to the existing GGUF projection dispatch and SDPA/Triton attention.
+- The runtime now has concrete code for top-level model projections and the text refiner. Local tensor suffix/dtype verification remains pending the first invocation against the user's GGUF.
