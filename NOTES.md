@@ -1331,3 +1331,14 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - User observed Windows system RAM reach 15.7/15.9 GB during the run. This is a critical host-memory warning despite low CUDA allocation. Do not increase token count or begin full multimodal inference until host-memory pressure is understood and controlled.
 - The current script keeps the GGUFReader and tensor metadata map alive for the entire run. Projection kernels also access memory-mapped GGUF tensor payloads and make bounded host-side copies. The run's final system RAM figure alone cannot distinguish file-backed working-set growth from private allocations.
 - Stage 103 profiles system available RAM, process working set and process private bytes before/after reader creation, tensor indexing and every eight streamed blocks. This is a measurement-only diagnostic; it does not claim a memory fix.
+
+
+## Stage 103 result / Stage 104 host-copy reduction
+
+- Stage 103 completed the same 47-block, 128-token stack in 42.025 s with 183.89 MiB peak CUDA allocation and finite output.
+- System RAM rose from 11.36 GB used / 4.50 GB available before GGUF reading to 15.35 GB used / 0.51 GB available after block 47. Growth occurred during streamed block execution.
+- The process working-set/private counters incorrectly reported 0.0 GB throughout, so Stage 103 cannot distinguish process-private growth from file-backed cache. Do not treat those counters as valid evidence.
+- Code inspection found an avoidable full-size host copy in `triton_linear`: the mapped GGUF payload was converted to a contiguous NumPy view, copied again with `.copy()`, then transferred to CUDA. The Triton kernel only reads this buffer.
+- Stage 104 removes that duplicate host copy by creating the CPU tensor as a view of the mapped payload and transferring it directly to CUDA, then releasing the temporary NumPy reference. The mapped source is read-only and is not mutated.
+- This is a targeted memory reduction, not yet a measured RAM fix. No additional profiling-only stage is being added. Validate it during the next meaningful model/runtime execution rather than running another isolated 47-block diagnostic.
+- Full FL2VA generation remains the objective; this change does not claim end-to-end readiness.
