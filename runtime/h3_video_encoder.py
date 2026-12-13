@@ -168,6 +168,8 @@ class H3LightVAELiteVideoEncoder:
     @staticmethod
     def _blend(a: torch.Tensor, b: torch.Tensor, extent: int, dim: int) -> torch.Tensor:
         extent = min(a.shape[dim], b.shape[dim], extent)
+        if extent <= 0:
+            return b
         positions = torch.arange(extent, device=b.device, dtype=b.dtype)
         wa, wb = 1 - positions / extent, positions / extent
         shape = [1] * a.ndim
