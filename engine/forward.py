@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import torch
 
-from engine.block_mapping import resolve_stored_to_logical
+from engine.block_mapping import FL2VA_DROPPED_BLOCKS, resolve_stored_to_logical
 from engine.layout import H3PackedLayout
 from engine.packed_sequence import assemble_packed_sequence, split_packed_outputs
 from engine.time_embedding import HyperFlowTimeWeights, hyperflow_time_embedding
@@ -68,7 +68,7 @@ def run_h3_packed_transformer(
     output_weights: OutputProjectionWeights,
     block_runner: BlockRunner,
     stored_block_indices: Iterable[int],
-    dropped_blocks: Iterable[int],
+    dropped_blocks: Iterable[int] = FL2VA_DROPPED_BLOCKS,
     logical_block_count: int = 50,
     text_refiner: TextRefiner | None = None,
     hyperflow_gate: float = 0.25,
