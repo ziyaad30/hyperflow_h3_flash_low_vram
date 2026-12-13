@@ -322,3 +322,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 50 — sequential factorised K down+up composition: AWAITING TEST
 
 - Test K path `[16384,5376] → [16384,256] → [16384,7168]`, retaining the rank-256 intermediate on GPU and comparing against sequential PyTorch reference.
+
+
+### Stage 50 — sequential factorised K down+up composition: PASS
+
+- K path `[16384,5376] → [16384,256] → [16384,7168]` passed: max abs error `2.4795532e-5`, RMSE `1.4046205e-6`, median combined kernel time `1.369237 s`, peak VRAM `1585.72 MiB`.
+- The rank-256 intermediate remains on GPU; final output matches sequential PyTorch reference within `2e-4`.
+
+### Stage 51 — sequential factorised V down+up composition: AWAITING TEST
+
+- Test V path `[16384,5376] → [16384,512] → [16384,7168]`, retaining the rank-512 intermediate on GPU and comparing against sequential PyTorch reference.
