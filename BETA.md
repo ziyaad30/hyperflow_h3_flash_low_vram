@@ -957,3 +957,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 
 - Added `engine/latents.py` for initial video latent noise, video patchification and channel-major stereo audio noise rows, using one generator in upstream draw order.
 - This covers initial generated latents for the text-to-video/audio path; image/keyframe conditioning and VAE encoding remain separate.
+
+
+## Stage 118 — FL2VA denoising loop wired
+
+- Added `engine/generation.py` to drive the video/audio schedules, per-row two-time plans, packed transformer forward, and independent Euler updates.
+- The loop streams each GGUF transformer block and runs the two-layer text refiner; generated video/audio rows are reshaped to VAE latent layouts after sampling.
+- Uses MiniMax-H3's default blend Euler arithmetic. Optional stochastic re-noising is supported.
+- Remaining: standalone Qwen text conditioning, video/audio VAE loading and decoding, and verification of the local GGUF top-level suffixes/dtypes. Not yet a complete output-generation pass.
