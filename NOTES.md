@@ -1274,3 +1274,9 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Layout counts: 29 fused/dense/dense/dense; 16 factorized/factorized/factorized/factorized; one factorized/factorized/factorized/dense; one fused/dense/dense/factorized. Variable ranks were reported, including block 46 FC2 rank 3072 and block 2's mixed dense FC2.
 - Added Stage 98 `debug/98_real_gguf_triton_layout_forwards.py`: executes actual blocks 0, 2 and 46 through the Triton-enabled runtime, covering fused dense, mixed factorized/dense and hybrid factorized FC2 layouts. It frees each block before loading the next and reports per-block peak VRAM. Awaiting local execution.
 - The inventory confirms checkpoint indices are contiguous 0–46, but does not reveal which original 50-layer logical positions were dropped. Keep logical-index mapping unresolved until the source config/checkpoint metadata provides it.
+
+## Stage 98 PASS and Stage 99
+
+- Stage 98 passed complete real-weight Triton forwards across the three remaining layout families: block 0 fused/dense/dense/dense (135.22 MiB peak), block 2 factorized/factorized/factorized/dense (75.37 MiB), and block 46 fused/dense/dense/factorized (135.22 MiB). All outputs were finite [6,5376]; total elapsed 3.063 s.
+- Combined with Stage 96 block 10, every checkpoint projection layout family now has at least one complete real-weight forward validation.
+- Added Stage 99 `debug/99_stream_all_gguf_blocks.py`: applies all 47 checkpoint blocks sequentially to the same six-token hidden state, constructing and releasing each CUDA block runtime before loading the next. It reports total time, peak allocated VRAM and final finite output. This is a compressed-checkpoint sequential execution test; it does not claim the original 50-layer logical mapping or real multimodal end-to-end inputs. Awaiting execution.
