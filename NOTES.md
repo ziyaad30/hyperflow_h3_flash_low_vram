@@ -1494,3 +1494,14 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - The pipeline accepts the user's existing Qwen block-24 text conditioner as a callback, so the custom llama-cpp capture stays isolated and is not replaced with a stock binding.
 - Added `runtime/h3_media_writer.py` to stream RGB frames and stereo PCM through FFmpeg into H.264/AAC MP4. Audio is trimmed/padded to the exact video frame duration; only final media and a temporary WAV are written, never intermediate latents.
 - This completes the intended code path from prompt callback to decoded video/audio tensors and MP4 muxer. It is still unverified on the local machine; first run must confirm GGUF names, VAE tensor inventories, INT8 GEMM, memory peaks and output quality.
+
+
+## Stage 124 — mixed-precision correctness, custom schedules and cancellation
+
+- Corrected packed sequence assembly to preserve the official float64 fractional RoPE coordinates; they are cast to float32 only when building the DiT RoPE tables.
+- Aligned FP32 video/audio patch projection outputs to the text-refiner BF16 stream before packed scatter, matching the upstream mixed-precision forward contract.
+- Preserved BF16/FP16 activation dtype through both DiT and ViT3D RoPE, preventing accidental promotion of the full transformer stream to FP32.
+- Corrected token-refiner GGUF bindings to the native `token_refiner.blocks.*.attn.qkv_proj/out_proj` and `mlp.fc1/fc2` names, including split Q/K/V fallback.
+- Added custom non-increasing sigma-sequence support to the full denoising loop while retaining canonical 4/6/8 grids and rejecting non-positive step counts.
+- Added cancellation checks between DiT blocks, video VAE layers/temporal chunks, and audio VAE stages, with progress callbacks for denoising, video layers and audio resblocks.
+- Added strict final decoded frame-count and audio sample-count checks against the request geometry.
