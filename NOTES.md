@@ -1286,3 +1286,15 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Stage 99 passed sequential execution through all 47 actual GGUF checkpoint blocks in index order 0–46. Final hidden output was finite with shape [6,5376]; elapsed 22.281 s; peak CUDA allocation 135.22 MiB.
 - This validates a complete 47-block sequential checkpoint pass with one block runtime resident at a time. It remains a six-token synthetic hidden-state test, not full model inference or proof of the upstream 50-layer logical mapping.
 - Stage 100 will inspect and encode the original logical-layer-to-checkpoint-block mapping, including any omitted identity layers, before constructing the model-level stack. Do not assume compressed indices 0–46 are identical to logical indices 0–46.
+
+## Stage 99 execution result
+
+- PASS: all 47 stored GGUF checkpoint blocks executed sequentially in index order 0–46. Final hidden state [6,5376] was finite. Elapsed 22.281 s; peak CUDA allocation 135.22 MiB.
+- Confirms the current per-block construction/release strategy can execute the entire stored block sequence for a six-token synthetic input without accumulating block weights on CUDA.
+- Scope remains block-stack validation only. It does not validate multimodal token packing, full-sequence attention, model input/output heads, sampler, Qwen3-VL, either VAE, or audio/video decoding.
+
+## Stage 100 — attention backend integration
+
+- The tested online-softmax Triton attention implementation (BQ4/BK16, SM75) is not yet used by `H3BlockRuntime`, which currently calls PyTorch SDPA.
+- Next implementation integrates the validated kernel behind the runtime attention callback and keeps SDPA as a reference/fallback path. Validate parity on a real GGUF block before applying it to long packed FL2VA sequences.
+- Logical mapping remains evidence-gated: upstream model config says 50 logical layers and `dropped_blocks=[9]`, while this GGUF exposes 47 stored blocks. Do not equate checkpoint indices 0–46 with logical indices until the GGUF conversion's additional index-remapping/pruning is established.
