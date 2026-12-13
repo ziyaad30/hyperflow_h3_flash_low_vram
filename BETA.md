@@ -817,3 +817,13 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - All 47 real GGUF checkpoint blocks executed sequentially and successfully on CUDA. Output [6,5376], finite; elapsed 22.281 s; peak allocation 135.22 MiB.
 - This confirms compressed-block sequential execution with one CUDA block resident at a time, using synthetic six-token input only.
 - Stage 100 addresses the unresolved mapping between the upstream 50 logical layers and the 47 stored checkpoint blocks. No identity-layer positions are assumed until source/checkpoint evidence establishes them.
+
+## Stage 99 PASS
+
+- All 47 stored GGUF blocks executed sequentially in order 0–46. Final output [6,5376], finite; elapsed 22.281 s; peak CUDA allocation 135.22 MiB.
+- This is a synthetic six-token block-stack pass, not full multimodal generation.
+
+## Stage 100 — integrate validated Triton attention
+
+- The runtime still uses PyTorch SDPA although the standalone Triton online-softmax kernel has passed tests through 16384 tokens (BQ4/BK16). Integrate that kernel as the CUDA path with SDPA retained as reference/fallback, then test parity on a real GGUF block.
+- Mapping warning: upstream config specifies 50 logical layers with dropped block 9, but this GGUF contains 47 stored blocks. The conversion's remaining index mapping must be established; do not assume stored index equals logical index.
