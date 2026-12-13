@@ -874,3 +874,8 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added debug/58_triton_full_self_attention_256_tokens.py to compare a standalone Triton full-sequence attention operation against PyTorch SDPA at 256 tokens, 56 heads x 128 dimensions.
 - This is a bounded correctness test of the confirmed non-causal attention semantics, not the final long-sequence memory-efficient kernel. It checks numerical parity and reports warmed kernel runtime.
+
+
+### Stage 58 — Triton compile correction
+
+- First local attempt exposed a Triton type error: `tl.sqrt(D)` received the compile-time integer head dimension. Updated the kernel to construct a float32 scalar before `tl.sqrt`; attention dimensions and reference math are unchanged. Re-run required; numerical parity is not yet confirmed.
