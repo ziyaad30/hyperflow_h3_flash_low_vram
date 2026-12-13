@@ -306,3 +306,9 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Factorised Q/K/V matrix validation milestone: COMPLETE
 
 - All six Q/K/V down/up factor matrices have independently passed full-shape 16,384-token Triton parity tests at their actual ranks: Q 512/512, K 256/256, V 512/512. Next milestone is sequential down+up composition validation.
+
+
+### Stage 49 — sequential factorised Q down+up composition: AWAITING TEST
+
+- Test the complete Q path at 16,384 tokens: input `[16384,5376]` → down/rank `[16384,512]` → up/output `[16384,7168]`.
+- Both quantized Triton GEMMs run sequentially; final output is compared against sequential PyTorch `F.linear` with GGUF-dequantized weights. Five warmed end-to-end repeats; `2e-4` maximum-error tolerance.
