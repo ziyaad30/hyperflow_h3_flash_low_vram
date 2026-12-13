@@ -22,6 +22,7 @@ from runtime.h3_text_conditioning import H3ClipProjection, H3TextConditioner, H3
 from runtime.h3_qwen_capture import H3QwenBlock24Capture
 from runtime.h3_video_decoder import H3LightVAELiteVideoDecoder
 from runtime.h3_video_encoder import H3LightVAELiteVideoEncoder
+from runtime.h3_media_writer import write_h3_mp4
 from management import settings
 
 
@@ -279,3 +280,24 @@ def generate_h3_fl2va(
         audio=audio,
         sample_rate=32000,
     )
+
+
+
+def generate_h3_fl2va_to_file(
+    *,
+    output_path: str | Path = settings.OUTPUT_ROOT / "h3_fl2va.mp4",
+    on_mux_frame: Callable[[int, int], None] | None = None,
+    **generation_kwargs,
+) -> H3GenerationResult:
+    """Run FL2VA and stream the final video/audio directly into an MP4."""
+    result = generate_h3_fl2va(**generation_kwargs)
+    write_h3_mp4(
+        result.video,
+        result.audio,
+        output_path,
+        fps=result.geometry.fps,
+        sample_rate=result.sample_rate,
+        on_frame=on_mux_frame,
+        should_abort=generation_kwargs.get("should_abort"),
+    )
+    return result
