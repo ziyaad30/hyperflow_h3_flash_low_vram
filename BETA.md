@@ -362,3 +362,13 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 54 — attention geometry metadata inspection: AWAITING TEST
 
 - Added CPU-only `debug/54_inspect_attention_geometry.py` to retrieve actual GGUF attention/head/RoPE metadata and tensor shapes before designing the attention kernel. Head geometry will not be guessed from projection widths.
+
+
+### Stage 54 — attention tensor geometry: PASS
+
+- 299 attention/RoPE-related tensors inventoried. Q/K/V output width is 7168; q_norm/k_norm vectors are 128 elements, suggesting (not yet proving) 56 heads × 128 dimensions.
+- `rope.inv_freq` contains 16 values. Exact rotary semantics still need verification; metadata filter yielded no matching metadata keys.
+
+### Stage 55 — RoPE and metadata audit: AWAITING TEST
+
+- Added CPU-only `debug/55_inspect_rope_metadata_and_values.py` to report all GGUF metadata keys, exact RoPE inverse frequencies, and attention block-type counts before attention implementation.
