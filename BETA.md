@@ -1202,3 +1202,9 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Reverted the branch's 128-row tiled Triton projection implementation to the known pre-branch full-projection transfer/kernel path. The tiled path issued one kernel launch per output-row tile and was not benchmarked as faster on the GTX 1650.
 - Preserved generation math, sampler, schedules, and live block-start progress. This is a rollback of an unvalidated performance change, not a claim that the overall Krea-style runtime is now optimized.
 - Full-projection staging may increase VRAM use; hardware validation is still required.
+
+
+### 2026-12-13 — avoid repeating text refiner every denoising step
+
+- `engine/generation.py` now caches the first H3 token-refiner output and reuses it across all denoising steps. The refiner depends on projected text context, not the changing video/audio timestep, so repeating both quantized refiner blocks per step was unnecessary.
+- This is an execution-work reduction, not a kernel micro-optimization. No generation speedup is claimed until measured on the GTX 1650.
