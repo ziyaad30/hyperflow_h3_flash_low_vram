@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import torch
 
+from engine.random import randn_tensor
+
 
 def euler_step(
     sample: torch.Tensor,
@@ -47,7 +49,7 @@ def euler_step(
         while sigma_t.ndim < sample.ndim:
             sigma_t = sigma_t.unsqueeze(-1)
         x0 = sample.to(torch.float32) + sigma_t.to(torch.float32) * velocity.to(torch.float32)
-        noise = torch.randn(sample.shape, generator=generator, device=device, dtype=torch.float32)
+        noise = randn_tensor(sample.shape, generator=generator, device=device, dtype=torch.float32)
         result = (1.0 - sn) * x0 + sn * noise
     elif update_form == "velocity":
         result = x + (s - sn) * v
