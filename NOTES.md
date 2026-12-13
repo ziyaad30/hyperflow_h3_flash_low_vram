@@ -1297,4 +1297,13 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 
 - The tested online-softmax Triton attention implementation (BQ4/BK16, SM75) is not yet used by `H3BlockRuntime`, which currently calls PyTorch SDPA.
 - Next implementation integrates the validated kernel behind the runtime attention callback and keeps SDPA as a reference/fallback path. Validate parity on a real GGUF block before applying it to long packed FL2VA sequences.
-- Logical mapping remains evidence-gated: upstream model config says 50 logical layers and `dropped_blocks=[9]`, while this GGUF exposes 47 stored blocks. Do not equate checkpoint indices 0–46 with logical indices until the GGUF conversion's additional index-remapping/pruning is established.
+- Logical mapping remains evidence-gated: upstream source defines `num_layers=50` and accepts a configurable `dropped_blocks` list, but the public source tree does not establish this checkpoint's exact list. The GGUF reader preserves tensor names; its contiguous namespaces `blocks.0`–`blocks.46` alone do not prove whether the conversion renumbered retained blocks. Inspect the model's shipped config and GGUF conversion provenance before fixing the logical map.
+
+
+## Stage 100 — Triton attention runtime integration (awaiting parity test)
+
+- Added `runtime/h3_triton_attention.py`, a reusable SM75 BQ4/BK16 online-softmax kernel based on the previously validated Stage 66–73 implementation.
+- `H3BlockRuntime` now accepts `attention_backend="sdpa"` or `"triton"`. SDPA remains the default/reference until real-checkpoint parity is confirmed; the Triton path uses contiguous [tokens, heads, 128] Q/K/V and returns the same shape.
+- Added `debug/100_real_gguf_triton_attention_parity.py`: compares complete real block-10 output with SDPA versus Triton attention at 256 tokens and reports max error, RMSE, and peak VRAM.
+- Upstream source inspection: `HyperFlowH3FlashTransformer3DModel` declares 50 layers and configurable `dropped_blocks`; its public source code does not hard-code a specific dropped list. The GGUF reader strips only the model prefix and preserves tensor names. Therefore the exact 47-to-50 mapping must come from the shipped model config/conversion provenance, not an assumed dropped index.
+- Do not make Triton the default or claim runtime parity until Stage 100 passes. End-to-end FL2VA remains outstanding.
