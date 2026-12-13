@@ -930,3 +930,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/forward.py`, connecting input projections/refiner, packed layout, two-time embedding, RoPE, streamed block execution, final norm and both output heads.
 - Uses an injected one-block-at-a-time callback and explicit compact-to-logical block mapping to avoid loading the complete stack at once.
 - Actual checkpoint execution is still blocked on exact top-level GGUF tensor mapping and the dropped-block metadata. No local model execution has been claimed.
+
+
+## Stage 114 — checkpoint I/O loader and streamed block runner
+
+- Added `runtime/h3_model_loader.py` for strict top-level GGUF tensor binding (time MLPs, input projections, final norm and output heads), using unique suffix matches and expected logical shapes.
+- Added `runtime/h3_streaming_runner.py` as the concrete one-block-at-a-time callback for the packed forward path.
+- Local GGUF binding is not yet verified. The first integrated invocation must confirm actual tensor suffixes, dtypes and the model's dropped-block metadata before claiming runtime readiness.
