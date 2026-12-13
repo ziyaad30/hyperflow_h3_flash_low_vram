@@ -53,24 +53,30 @@ def hyperflow_two_time_embedding(emb_t: Tensor, emb_r: Tensor, gate: float) -> T
         raise ValueError(f"t/r embedding shape mismatch: {tuple(emb_t.shape)} vs {tuple(emb_r.shape)}")
     return emb_t + gate * (emb_r - emb_t)
 
-def adaln_modulate(temb: Tensor, weights: BlockWeights, adaln_indices: Tensor,
-                   phase: str, hidden_size: int = 5376) -> tuple[Tensor, Tensor, Tensor]:
-    """Project each distinct (t,r) once, then select flattened timestep/modality rows."""
+def _adaln_modulation_rows(temb: Tensor, weights: BlockWeights,
+                           adaln_indices: Tensor, hidden_size: int = 5376) -> Tensor:
+    """Compute and select all six modulation rows with one AdaLN projection."""
     if temb.ndim != 2 or temb.shape[-1] != 16:
         raise ValueError("timestep embedding must be [num_timestep_pairs,16]")
     if weights.adaln_weight.shape != (18 * hidden_size, 16):
         raise ValueError("AdaLN weight must have logical shape [18*hidden_size,16]")
     if weights.adaln_bias.numel() != 18 * hidden_size:
         raise ValueError("AdaLN bias must contain 18*hidden_size values")
-    if phase not in ("msa", "mlp"):
-        raise ValueError("phase must be 'msa' or 'mlp'")
     if adaln_indices.ndim != 1:
         raise ValueError("adaln_indices must be a flat packed-token index")
     activated = F.silu(temb).to(weights.adaln_weight.dtype)
     bias = weights.adaln_bias.to(weights.adaln_weight.dtype)
     projected = F.linear(activated, weights.adaln_weight, bias)
     projected = projected.reshape(temb.shape[0] * 3, 6, hidden_size)
-    selected = projected.index_select(0, adaln_indices.long())
+    return projected.index_select(0, adaln_indices.long())
+
+
+def adaln_modulate(temb: Tensor, weights: BlockWeights, adaln_indices: Tensor,
+                   phase: str, hidden_size: int = 5376) -> tuple[Tensor, Tensor, Tensor]:
+    """Project each distinct (t,r) once, then select flattened timestep/modality rows."""
+    if phase not in ("msa", "mlp"):
+        raise ValueError("phase must be 'msa' or 'mlp'")
+    selected = _adaln_modulation_rows(temb, weights, adaln_indices, hidden_size)
     offset = 0 if phase == "msa" else 3
     return selected[:, offset], selected[:, offset + 1], selected[:, offset + 2]
 
@@ -93,7 +99,11 @@ class MiniMaxH3HyperFlowBlock:
             raise ValueError("adaln_indices must contain one flattened timestep/modality index per token")
         if indices.numel() and (int(indices.min()) < 0 or int(indices.max()) >= temb.shape[0] * 3):
             raise ValueError("adaln_indices outside [0, num_timestep_pairs*3)")
-        shift, scale, gate = adaln_modulate(temb, self.weights, indices, "msa")
+        # AdaLN produces all six modulation tensors in one projection. Reuse
+        # the selected rows for both attention and MLP instead of projecting
+        # the same timestep/modality embeddings twice per transformer block.
+        modulation = _adaln_modulation_rows(temb, self.weights, indices)
+        shift, scale, gate = modulation[:, 0], modulation[:, 1], modulation[:, 2]
         n = rms_norm(x, self.weights.norm1_weight, self.eps)
         n = n * (1 + scale) + shift
         qkv = self.project("qkv", n)
@@ -111,7 +121,7 @@ class MiniMaxH3HyperFlowBlock:
         if a.shape != x.shape:
             raise ValueError("attention output projection must return [tokens,5376]")
         h = x + gate * a
-        shift, scale, gate = adaln_modulate(temb, self.weights, indices, "mlp")
+        shift, scale, gate = modulation[:, 3], modulation[:, 4], modulation[:, 5]
         n = rms_norm(h, self.weights.norm2_weight, self.eps)
         n = n * (1 + scale) + shift
         fc = self.project("mlp.fc1", n)
