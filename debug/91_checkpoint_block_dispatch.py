@@ -20,7 +20,7 @@ def main():
             b = blocks[i]
             cases.append({"block": i, "layout": b.layout,
                           "projection_modes": [b.qkv.mode, b.out.mode, b.fc1.mode, b.fc2.mode],
-                          "factor_ranks": {p.name: p.rank for p in (b.out,b.fc1,b.fc2) if p.rank is not None}})
+                          "factor_ranks": {p.name: p.rank for p in (b.qkv.factors if b.qkv.mode == "factorized" else ()) + (b.out,b.fc1,b.fc2) if p.rank is not None}})
         summary = dispatch_summary(blocks)
         emit({"status":"ok", **summary, "projection_cases":cases})
         return 0
