@@ -1478,3 +1478,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - The mono decoder processes the two stereo latent channels as separate batch items and returns `[1,2,samples]`. One audio latent represents 800 samples (40 latent tokens/sec at 32 kHz).
 - Only decoder and input-projection parameters are loaded; encoder/posterior weights are not materialized. Parameters are streamed from safetensors into the FP32 runtime.
 - Not yet locally executed; validate tensor-key coverage, exact output sample count, finite waveform and audible decode before claiming FL2VA audio success.
+
+
+## Stage 122 — request geometry and local model configuration
+
+- Added `engine/request.py` to align requested video frames to the VAE's exact `17*n+5` cadence, calculate video latent frames and 40 Hz audio latent count, then build the packed FL2VA layout and initial noise streams.
+- For the default 512×288 canvas, latent geometry is derived from the 16× video VAE compression and H3's 2×2 transformer patching; no token/frame dimensions are hard-coded.
+- Added `management/settings.py` with the current local transformer GGUF, Qwen3-VL-4B GGUF, ClipProj, LightVAE-Lite video VAE, FP32 audio VAE, output directory and hardware/runtime defaults.
+- Added a minimal `requirements.txt`. The custom llama-cpp-python build with block-24 capture remains a separately installed dependency and is not replaced by a stock pip package.
