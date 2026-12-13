@@ -824,3 +824,15 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/54_inspect_attention_geometry.py`. Reads GGUF metadata keys related to attention, head dimensions/counts, RoPE and context, and inventories attention/RoPE tensor GGUF and logical shapes. CPU-only; no model generation or CUDA allocation.
 - This is a required architecture check before implementing attention: do not infer head count, head width, grouping, or RoPE layout from the 7,168-wide Q/K/V projection outputs alone.
+
+
+## Stage 54 — attention tensor geometry inventory: PASS
+
+- Inventory returned 299 attention/RoPE-related tensors across the model. Fused QKV projections have logical shape `[21504,5376]` (= three 7168-wide projections); factorised Q/K/V projections also exist in early blocks, with varying ranks.
+- Every inspected Q/K normalization vector has 128 elements. Since each projection output is 7168 wide, `7168 / 128 = 56` is a strong candidate for 56 heads of width 128, but this is not yet confirmed by explicit model metadata or implementation semantics.
+- `rope.inv_freq` has 16 elements. This suggests a partial rotary dimension may be used, but the exact rotary convention and dimension remain unconfirmed. Metadata filter returned an empty object, so no head-count metadata was recovered.
+
+## Stage 55 — exact RoPE values and GGUF metadata key audit: AWAITING TEST
+
+- Added `debug/55_inspect_rope_metadata_and_values.py`. Emits all GGUF metadata key names, relevant attention/RoPE metadata with field types and raw contents/parts, exact `rope.inv_freq` values, and fused/factorised attention block counts. CPU-only.
+- Do not implement rotary embedding based only on the 16-element frequency tensor; establish frequency values, convention, and source implementation first.
