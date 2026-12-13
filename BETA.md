@@ -1155,3 +1155,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Large quantized projection matrices are not cached as decoded host matrices and remain mmap-backed.
 - Commits: `1e2686d`, `739e624`.
 - This removes repeated host-side auxiliary conversion/allocation, but performance impact is unmeasured. No local validation is claimed.
+
+
+### Krea-style runtime — reusable projection staging buffer (2026-12-13)
+
+- Replaced per-tile CUDA tensor allocation in `triton_linear()` with one bounded scratch allocation per projection call. CPU tiles are copied into the reusable buffer and consumed in stream order by the unchanged Q4_K/Q6_K Triton kernels.
+- Scratch memory is local to each invocation; no cross-call shared buffer or full-weight GPU cache was introduced. Sampler, transformer, quantization math and tile geometry are unchanged.
+- Commit: `e41bec0d4d53897a69ae8d88c083bf7a016f215a`.
+- Status: pushed; local CUDA validation and full-generation comparison pending. Performance impact remains unmeasured.
