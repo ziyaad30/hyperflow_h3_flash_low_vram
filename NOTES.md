@@ -1405,3 +1405,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Added `engine/block_mapping.py` to map compact GGUF storage indices onto the model's logical transformer positions.
 - The mapping requires the checkpoint's exact `dropped_blocks` list and validates contiguous stored indices, unique/in-range dropped positions, and the retained count. It does not assume that GGUF block 0 is logical block 0 or invent the three omitted positions.
 - This addresses the known 47 stored block namespaces versus 50 configured logical layers without silently misordering the transformer. The actual dropped-block metadata still must be read from the local checkpoint/config before constructing the runtime stack.
+
+
+## Stage 113 — packed transformer forward orchestration
+
+- Added `engine/forward.py` to connect modality projections, text refinement, packed sequence assembly, per-row two-time embeddings, 3-axis RoPE, streamed transformer blocks, final norm/output heads, and video/audio velocity extraction.
+- Transformer blocks are executed through a callback one stored GGUF block at a time. The callback receives both compact storage index and resolved logical layer index, allowing block streaming without retaining the full 47-block runtime stack.
+- The forward path requires the exact dropped-block list and refuses to run with an unresolved 47-to-50 mapping. It also validates the per-row timestep map and modality layout.
+- This is the first cohesive transformer-forward orchestration layer. It still needs real GGUF top-level weight binding and a concrete streamed block callback before it can run against the checkpoint.
