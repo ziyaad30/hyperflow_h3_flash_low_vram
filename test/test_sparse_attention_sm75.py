@@ -12,7 +12,8 @@ probe, not a calibrated H3 video-token route.
 from __future__ import annotations
 
 import statistics
-import sysfrom pathlib import Path
+import sys
+from pathlib import Path
 
 import torch
 
