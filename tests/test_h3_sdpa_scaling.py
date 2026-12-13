@@ -32,13 +32,12 @@ BACKENDS = (
 
 
 def spatial_tokens(width: int, height: int) -> int:
-    # H3: output pixels -> /16 VAE latent -> /2 spatial patch.
+    # Matches h3_request_geometry (/16 latent scale) and H3 (2x2) patchify.
     return (width // 32) * (height // 32)
 
 
 def sync():
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
+    torch.cuda.synchronize()
 
 
 def backend_probe(q, k, v, backend):
@@ -57,17 +56,24 @@ def backend_probe(q, k, v, backend):
         return False
 
 
-def profile_selected_backend(q, k, v):
-    # Profile one normal call to discover the kernel PyTorch dispatches to.
+def profile_selected_backend(q, k, v, allow_math):
+    # Never let the profiler accidentally launch a huge math-attention matrix.
     try:
-        with torch.profiler.profile(
-            activities=[torch.profiler.ProfilerActivity.CPU,
-                        torch.profiler.ProfilerActivity.CUDA]
-        ) as prof:
-            out = F.scaled_dot_product_attention(q, k, v, dropout_p=0.0,
-                                                  is_causal=False)
-            del out
-            sync()
+        with sdpa_kernel(backends=[
+            SDPBackend.FLASH_ATTENTION,
+            SDPBackend.EFFICIENT_ATTENTION,
+            SDPBackend.CUDNN_ATTENTION,
+            *([SDPBackend.MATH] if allow_math else []),
+        ]):
+            with torch.profiler.profile(
+                activities=[torch.profiler.ProfilerActivity.CPU,
+                            torch.profiler.ProfilerActivity.CUDA]
+            ) as prof:
+                out = F.scaled_dot_product_attention(
+                    q, k, v, dropout_p=0.0, is_causal=False
+                )
+                del out
+                sync()
         names = sorted({
             event.key for event in prof.key_averages()
             if "scaled_dot_product" in event.key.lower()
@@ -76,7 +82,7 @@ def profile_selected_backend(q, k, v):
         })
         return names or ["SDPA kernel event not identified"]
     except Exception as exc:
-        return [f"profile unavailable: {type(exc).__name__}: {exc}"]
+        return [f"profile unavailable: {type(exc).__name__}: {str(exc)[:160]}"]
 
 
 def benchmark(q, k, v, backend, warmup, repeats):
@@ -103,7 +109,7 @@ def benchmark(q, k, v, backend, warmup, repeats):
         return {"status": "OK", "median_ms": round(samples[len(samples)//2], 2),
                 "peak_allocated_mib": round(peak, 1)}
     except Exception as exc:
-        return {"status": "UNAVAILABLE", "reason": f"{type(exc).__name__}: {str(exc)[:180]}"}
+        return {"status": "UNAVAILABLE", "reason": f"{type(exc).__name__}: {str(exc)[:160]}"}
     finally:
         gc.collect()
         torch.cuda.empty_cache()
@@ -112,14 +118,14 @@ def benchmark(q, k, v, backend, warmup, repeats):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--latent-frames", type=int, default=17,
-                        help="H3 latent video frames (56 output frames maps to 17 here)")
+                        help="H3 latent frames (56 output frames maps to 17 here)")
     parser.add_argument("--extra-tokens", type=int, default=0,
-                        help="Optional packed audio/text/conditioning rows; default 0 isolates video rows")
+                        help="Optional packed audio/text/conditioning rows; 0 isolates video rows")
     parser.add_argument("--dtype", choices=("fp16", "bf16"), default="fp16")
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--math-limit-mib", type=int, default=384,
-                        help="Skip math backend when its estimated score tensor exceeds this size")
+                        help="Skip math backend if estimated FP32 score matrix exceeds this size")
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
@@ -141,13 +147,22 @@ def main():
     for width, height in RESOLUTIONS:
         per_frame = spatial_tokens(width, height)
         seq = per_frame * args.latent_frames + args.extra_tokens
-        # Math SDPA materializes a score matrix; estimate FP32 scores conservatively.
         score_mib = HEADS * seq * seq * 4 / (1024 ** 2)
         q = torch.randn((1, HEADS, seq, HEAD_DIM), device=device, dtype=dtype)
         k = torch.randn_like(q)
         v = torch.randn_like(q)
         sync()
-        selected = profile_selected_backend(q, k, v)
+
+        supported_fast = [
+            backend for _, backend in BACKENDS[:-1]
+            if backend_probe(q, k, v, backend)
+        ]
+        allow_math = score_mib <= args.math_limit_mib
+        if supported_fast or allow_math:
+            selected = profile_selected_backend(q, k, v, allow_math)
+        else:
+            selected = ["AUTO_PROFILE_SKIPPED: only math is available and exceeds safety limit"]
+
         print(json.dumps({
             "resolution": f"{width}x{height}",
             "spatial_tokens_per_latent_frame": per_frame,
@@ -158,9 +173,9 @@ def main():
         }, separators=(",", ":")), flush=True)
 
         for label, backend in BACKENDS:
-            if backend == SDPBackend.MATH and score_mib > args.math_limit_mib:
+            if backend == SDPBackend.MATH and not allow_math:
                 result = {"status": "SKIPPED", "reason": "estimated math score tensor exceeds safety limit"}
-            elif backend != SDPBackend.MATH and not backend_probe(q, k, v, backend):
+            elif backend != SDPBackend.MATH and backend not in supported_fast:
                 result = {"status": "UNSUPPORTED"}
             else:
                 result = benchmark(q, k, v, backend, args.warmup, args.repeats)
