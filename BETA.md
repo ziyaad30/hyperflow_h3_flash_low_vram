@@ -709,3 +709,12 @@ GTX 1650, 128 tokens: fused Q4_K QKV/output/FC1 and dense Q6_K FC2 passed. Finit
 Run `debug/90_all_block_dispatch_manifest.py`. It auto-detects projection layout, ranks, and quant types for all 47 blocks and verifies shared tensor presence. Compact output is the blueprint for generic block loading.
 
 - 2026-12-13: Stage 89 passed; Stage 90 pushed.
+
+
+### Stage 89 — block-3 fused mixed-quant integrated forward: PASS
+
+GTX 1650, 128 tokens: fused Q4_K QKV/output/FC1 and dense Q6_K FC2 passed. Finite `[128,5376]` output; runtime 3.1175 s; peak VRAM 643.87 MiB.
+
+### Stage 90 — dispatch manifest: CORRECTED, AWAITING RERUN
+
+The first result was invalid due to missing per-block prefixes in projection lookup and incorrect factorized Q/K/V detection. No checkpoint failure was established. Corrected `debug/90_all_block_dispatch_manifest.py` now checks full tensor keys and factor down/up pairs. Rerun this script.
