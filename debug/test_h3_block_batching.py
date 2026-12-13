@@ -53,6 +53,17 @@ def cuda_memory() -> dict:
     }
 
 
+def show_progress(stage: str, completed: int, started: float) -> None:
+    memory = cuda_memory()
+    elapsed = time.perf_counter() - started
+    print(
+        f"\\r{stage:<5} [{completed:02d}/47] {completed / 47:5.1%} "
+        f"| {elapsed:7.1f}s | VRAM {memory['allocated_mib']:.0f}/"
+        f"{memory['total_mib']:.0f} MiB",
+        end="",
+        flush=True,
+    )
+
 def load_spec(spec: LinearSpec, device: torch.device) -> dict:
     if spec.kind == "dense":
         return {
@@ -166,12 +177,14 @@ def run(args) -> None:
     loaded = []
     block = resident = None
     batch_started = time.perf_counter()
+    print("Starting full 47-block CUDA residency test", flush=True)
     try:
         # Load the ENTIRE 47-block transformer onto CUDA before executing any block.
         for index in range(block_count):
             block, resident, _layout = load_block(tensors, index, device)
             loaded.append((index, block, resident))
             torch.cuda.synchronize()
+            show_progress("LOAD", index + 1, batch_started)
 
         load_seconds = time.perf_counter() - batch_started
         for index, block, resident in loaded:
@@ -182,6 +195,7 @@ def run(args) -> None:
                 raise RuntimeError(f"block {index} produced invalid synthetic output")
             hidden = output
             completed += 1
+            show_progress("EXEC", completed, batch_started + load_seconds)
             del current, output
 
         status = "PASS" if completed == block_count else "INCOMPLETE"
@@ -199,6 +213,7 @@ def run(args) -> None:
         torch.cuda.empty_cache()
         torch.cuda.synchronize()
 
+    print()
     emit("batch_result", batch_size=batch_size, completed=completed,
          expected=block_count, status=status, error=failed,
          final_memory=final_memory, memory=final_memory)
