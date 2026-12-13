@@ -50,11 +50,59 @@ def fail(message: str, code: int = 1) -> None:
     raise SystemExit(code)
 
 
+def initialize_msvc_environment() -> None:
+    """Import the VS 2022 x64 Developer Command Prompt environment into Python."""
+    vcvars = Path(
+        r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools"
+        r"\VC\Auxiliary\Build\vcvars64.bat"
+    )
+    if not vcvars.is_file():
+        fail(f"Visual Studio x64 environment script not found: {vcvars}")
+
+    # vcvars64.bat changes the child cmd.exe environment. Emit that environment
+    # and copy it into this Python process so cpp_extension can find cl/link.
+    command = f'call "{vcvars}" x64 >nul && set'
+    try:
+        result = subprocess.run(
+            ["cmd.exe", "/d", "/c", command],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip().splitlines()[-3:]
+        fail("Could not initialise Visual Studio environment: " + " | ".join(detail))
+
+    for line in result.stdout.splitlines():
+        # cmd.exe may emit drive-current-directory entries such as '=C:=...';
+        # these are not normal environment variables and cannot be assigned.
+        if line.startswith("=") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ[key] = value
+
+    check = subprocess.run(
+        ["where.exe", "cl"],
+        capture_output=True,
+        text=True,
+    )
+    if check.returncode != 0:
+        fail("MSVC environment initialised, but 'where cl' still cannot find cl.exe.")
+
+    compiler = check.stdout.strip().splitlines()[0]
+    expected = r"\VC\Tools\MSVC\14.37.32822\bin\Hostx64\x64\cl.exe".lower()
+    if expected not in compiler.lower():
+        print(f"MSVC compiler found: {compiler}")
+    else:
+        print(f"MSVC compiler ready: {compiler}")
+
+
 def load_veda_kernel():
-    if CUDA_HOME is None:
-        fail("CUDA Toolkit / nvcc not found. PyTorch CUDA alone is not enough.")
     if not torch.cuda.is_available():
         fail("CUDA is unavailable in this PyTorch environment.")
+    initialize_msvc_environment()
+    if CUDA_HOME is None:
+        fail("CUDA Toolkit / nvcc not found. PyTorch CUDA alone is not enough.")
     capability = torch.cuda.get_device_capability()
     if capability != (7, 5):
         fail(f"This probe targets SM75 exactly; detected SM{capability[0]}{capability[1]}.")
