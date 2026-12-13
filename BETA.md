@@ -443,3 +443,8 @@ The complete Q6_K `blocks.0.mlp.fc2.weight` projection `[14,336, 5,376]` passed 
 ### Stage 64 — query-tiled attention configuration rejected
 
 - Initial tile/warp configuration exceeded GTX 1650 shared-memory capacity (73,728 requested vs 65,536 available). No correctness result. Stage 65 uses smaller tiles, fewer warps, one stage, and a 256-token smoke test.
+
+
+### Stage 65 — query-tiled attention compile failure
+
+- Triton compilation failed at the dot operation even after reducing tile/warp resources. Exact lowering cause is not established from the truncated diagnostic. Stage 66 uses explicit FP32 reductions with 4x16 tiles at 256 tokens.
