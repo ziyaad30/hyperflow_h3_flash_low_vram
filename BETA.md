@@ -1193,3 +1193,5 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added a block-start callback across `engine.pipeline` → `engine.generation` → test/Studio consumers. This exposes the current block before its expensive execution begins.
 - `test.py` reports `block_start` and then the existing completion `progress` event. Studio keeps completed count separate from the currently running global block.
 - This fixes the misleading idle display during a long block; it does not claim to accelerate transformer execution. No hardware benchmark was run for this UI/callback-only change.
+
+- Added root `app.py` launcher; both `python app.py` and `python demo_app.py` start the same Studio with active transformer-block progress.
