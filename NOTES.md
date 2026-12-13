@@ -1580,3 +1580,12 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - This establishes a successful plumbing/output pass only. The custom one-interval `(1.0, 0.0)` smoke schedule is not a canonical quality preset and does not validate normal 4/6/8-step generation quality.
 - Output was written to the model installation's global `settings.OUTPUT_ROOT`, which is not the test project's desired location. Updated `test.py` so its editable `OUTPUT_DIR` defaults to a `videos` folder beside the test script; it reports the resolved directory at startup.
 - Performance is not accepted: one 47-block denoising pass took 326.5 s. Next optimization work must profile quantized weight transfer/decode, projection GEMM, attention and block dispatch separately, then target the dominant cost without adding synchronization to the hot path.
+
+
+## Stage 134 — critical H3 SwiGLU ordering correction
+
+- Compared the new HyperFlow transformer and token-refiner MLPs against the known-working LowVRAM-MiniMax-H3 implementation.
+- Found a confirmed functional mismatch: the original MiniMax-H3 GGUF FC1 projection stores its fused halves as [gate, value], and the working implementation computes SiLU(gate) * value. The new HyperFlow block and token-refiner code had interpreted the halves as [value, gate].
+- Corrected both paths to use one shared h3_swiglu helper with the checkpoint's [gate, value] ordering. This affects all 47 retained transformer blocks and both token-refiner layers, so it can directly corrupt every model prediction and plausibly explains the noise output.
+- Added a focused regression test for the exact half ordering and odd-width rejection.
+- This is a source-level correctness fix. It has been pushed but is not yet locally executed or confirmed to produce a recognisable video; the next validation is the existing 256×256, official 4-step generation test.
