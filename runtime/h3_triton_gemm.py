@@ -1,5 +1,11 @@
-"""Standalone Q4_K/Q6_K Triton fused decode+linear kernels (SM75 compatible)."""
+"""Standalone Q4_K/Q6_K Triton fused decode+linear kernels (SM75 compatible).
+
+Projection payloads are staged from the memory-mapped GGUF in bounded output-row
+tiles. This keeps the full packed matrix off the GPU while retaining the H3
+checkpoint's existing quantized GEMM math.
+"""
 from __future__ import annotations
+
 import warnings
 
 import numpy as np
@@ -7,88 +13,129 @@ import torch
 import triton
 import triton.language as tl
 
-@triton.jit
-def _q4k_linear(RAW, X, Y, NB:tl.constexpr, K:tl.constexpr, N:tl.constexpr, M:tl.constexpr):
-    mi=tl.program_id(0)*4+tl.arange(0,4)
-    ni=tl.program_id(1)
-    kk=tl.arange(0,256)
-    group=kk//64
-    within=kk%64
-    j=group*2+(within>=32).to(tl.int32)
-    acc=tl.zeros((4,),tl.float32)
-    for bi in range(NB):
-        base=ni*(NB*144)+bi*144
-        db=tl.load(RAW+base).to(tl.uint16)|(tl.load(RAW+base+1).to(tl.uint16)<<8)
-        dmb=tl.load(RAW+base+2).to(tl.uint16)|(tl.load(RAW+base+3).to(tl.uint16)<<8)
-        d=tl.cast(db,tl.float16,bitcast=True).to(tl.float32)
-        dm=tl.cast(dmb,tl.float16,bitcast=True).to(tl.float32)
-        sj=tl.load(RAW+base+4+j)
-        sj4=tl.load(RAW+base+4+j+4)
-        sjm4=tl.load(RAW+base+4+j-4,j>=4,0)
-        ds=tl.where(j<4,sj&63,(sj4&15)|((sjm4>>6)<<4))
-        ms=tl.where(j<4,sj4&63,(sj4>>4)|((sj>>6)<<4))
-        qb=tl.load(RAW+base+16+group*32+(within%32))
-        q=tl.where(within<32,qb&15,qb>>4)
-        w=d*ds.to(tl.float32)*q.to(tl.float32)-dm*ms.to(tl.float32)
-        xv=tl.load(X+mi[:,None]*K+bi*256+kk[None,:],mi[:,None]<M,0)
-        acc+=tl.sum(xv*w[None,:],axis=1)
-    tl.store(Y+mi*N+ni,acc,mi<M)
 
 @triton.jit
-def _q6k_linear(RAW,X,Y,NB:tl.constexpr,K:tl.constexpr,N:tl.constexpr,M:tl.constexpr):
-    mi=tl.program_id(1)*4+tl.arange(0,4)
-    ni=tl.program_id(0)
-    kk=tl.arange(0,256)
-    half=kk//128
-    local=kk%128
-    lane=local%32
-    group=local//32
-    qlo=half*64+lane+(group%2)*32
-    acc=tl.zeros((4,),tl.float32)
+def _q4k_linear(
+    RAW, X, Y,
+    NB: tl.constexpr, K: tl.constexpr, TILE_N: tl.constexpr,
+    OUT_N: tl.constexpr, ROW_START: tl.constexpr, M: tl.constexpr,
+):
+    mi = tl.program_id(0) * 4 + tl.arange(0, 4)
+    ni = tl.program_id(1)
+    kk = tl.arange(0, 256)
+    group = kk // 64
+    within = kk % 64
+    j = group * 2 + (within >= 32).to(tl.int32)
+    acc = tl.zeros((4,), tl.float32)
     for bi in range(NB):
-        base=ni*(NB*210)+bi*210
-        qlb=tl.load(RAW+base+qlo).to(tl.int32)
-        low=tl.where(group<2,qlb&15,qlb>>4)
-        qhb=tl.load(RAW+base+128+half*32+lane).to(tl.int32)
-        high=(qhb>>(group*2))&3
-        quant=(low|(high<<4))-32
-        si=half*8+lane//16+group*2
-        sb=tl.load(RAW+base+192+si).to(tl.int32)
-        scale=tl.where(sb>=128,sb-256,sb)
-        db=tl.load(RAW+base+208).to(tl.uint16)|(tl.load(RAW+base+209).to(tl.uint16)<<8)
-        d=tl.cast(db,tl.float16,bitcast=True).to(tl.float32)
-        w=d*scale.to(tl.float32)*quant.to(tl.float32)
-        xv=tl.load(X+mi[:,None]*K+bi*256+kk[None,:],mi[:,None]<M,0)
-        acc+=tl.sum(xv*w[None,:],axis=1)
-    tl.store(Y+mi*N+ni,acc,mi<M)
+        base = ni * (NB * 144) + bi * 144
+        db = tl.load(RAW + base).to(tl.uint16) | (tl.load(RAW + base + 1).to(tl.uint16) << 8)
+        dmb = tl.load(RAW + base + 2).to(tl.uint16) | (tl.load(RAW + base + 3).to(tl.uint16) << 8)
+        d = tl.cast(db, tl.float16, bitcast=True).to(tl.float32)
+        dm = tl.cast(dmb, tl.float16, bitcast=True).to(tl.float32)
+        sj = tl.load(RAW + base + 4 + j)
+        sj4 = tl.load(RAW + base + 4 + j + 4)
+        sjm4 = tl.load(RAW + base + 4 + j - 4, j >= 4, 0)
+        ds = tl.where(j < 4, sj & 63, (sj4 & 15) | ((sjm4 >> 6) << 4))
+        ms = tl.where(j < 4, sj4 & 63, (sj4 >> 4) | ((sj >> 6) << 4))
+        qb = tl.load(RAW + base + 16 + group * 32 + (within % 32))
+        q = tl.where(within < 32, qb & 15, qb >> 4)
+        w = d * ds.to(tl.float32) * q.to(tl.float32) - dm * ms.to(tl.float32)
+        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
+        acc += tl.sum(xv * w[None, :], axis=1)
+    tl.store(Y + mi * OUT_N + ROW_START + ni, acc, mi < M)
 
-def triton_linear(x:torch.Tensor, ref, rows:int, cols:int)->torch.Tensor:
-    qname=ref.quant
-    block_bytes={"Q4_K":144,"Q6_K":210}.get(qname)
-    if block_bytes is None: raise TypeError("Triton linear supports Q4_K/Q6_K only")
-    if cols%256: raise ValueError("Triton quant input width must be divisible by 256")
-    # SM75 lacks native BF16 PTX support; run this kernel boundary in FP32.
-    m=x.reshape(-1,cols).to(torch.float32).contiguous()
-    raw_np=np.ascontiguousarray(np.asarray(ref.tensor.data,dtype=np.uint8).reshape(rows,-1))
-    expected=rows*(cols//256)*block_bytes
-    if raw_np.nbytes!=expected: raise ValueError(f"packed tensor size mismatch: {ref.name}")
-    # GGUF payloads are read-only memory maps. The tensor is used only as a
-    # source for the host-to-device copy; neither PyTorch nor Triton writes to
-    # this CPU view. Suppress only PyTorch's generic non-writable-array warning
-    # at this exact, read-only conversion point (avoid an 8+ GiB host copy).
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            message="The given NumPy array is not writable.*",
-            category=UserWarning,
-        )
-        raw = torch.from_numpy(raw_np.reshape(-1))
-    raw = raw.to(device=x.device)
-    del raw_np
-    y=torch.empty((m.shape[0],rows),device=x.device,dtype=torch.float32)
-    nb=cols//256
-    if qname=="Q4_K":
-        _q4k_linear[(triton.cdiv(m.shape[0],4),rows)](raw,m,y,nb,cols,rows,m.shape[0],num_warps=4)
-    else:
-        _q6k_linear[(rows,triton.cdiv(m.shape[0],4))](raw,m,y,nb,cols,rows,m.shape[0],num_warps=4)
-    return y.reshape(*x.shape[:-1],rows).to(x.dtype)
+
+@triton.jit
+def _q6k_linear(
+    RAW, X, Y,
+    NB: tl.constexpr, K: tl.constexpr, TILE_N: tl.constexpr,
+    OUT_N: tl.constexpr, ROW_START: tl.constexpr, M: tl.constexpr,
+):
+    mi = tl.program_id(1) * 4 + tl.arange(0, 4)
+    ni = tl.program_id(0)
+    kk = tl.arange(0, 256)
+    half = kk // 128
+    local = kk % 128
+    lane = local % 32
+    group = local // 32
+    qlo = half * 64 + lane + (group % 2) * 32
+    acc = tl.zeros((4,), tl.float32)
+    for bi in range(NB):
+        base = ni * (NB * 210) + bi * 210
+        qlb = tl.load(RAW + base + qlo).to(tl.int32)
+        low = tl.where(group < 2, qlb & 15, qlb >> 4)
+        qhb = tl.load(RAW + base + 128 + half * 32 + lane).to(tl.int32)
+        high = (qhb >> (group * 2)) & 3
+        quant = (low | (high << 4)) - 32
+        si = half * 8 + lane // 16 + group * 2
+        sb = tl.load(RAW + base + 192 + si).to(tl.int32)
+        scale = tl.where(sb >= 128, sb - 256, sb)
+        db = tl.load(RAW + base + 208).to(tl.uint16) | (tl.load(RAW + base + 209).to(tl.uint16) << 8)
+        d = tl.cast(db, tl.float16, bitcast=True).to(tl.float32)
+        w = d * scale.to(tl.float32) * quant.to(tl.float32)
+        xv = tl.load(X + mi[:, None] * K + bi * 256 + kk[None, :], mi[:, None] < M, 0)
+        acc += tl.sum(xv * w[None, :], axis=1)
+    tl.store(Y + mi * OUT_N + ROW_START + ni, acc, mi < M)
+
+
+def triton_linear(
+    x: torch.Tensor,
+    ref,
+    rows: int,
+    cols: int,
+    *,
+    tile_rows: int = 128,
+) -> torch.Tensor:
+    """Apply a quantized linear while transferring at most one row tile."""
+    qname = ref.quant
+    block_bytes = {"Q4_K": 144, "Q6_K": 210}.get(qname)
+    if block_bytes is None:
+        raise TypeError("Triton linear supports Q4_K/Q6_K only")
+    if cols % 256:
+        raise ValueError("Triton quant input width must be divisible by 256")
+    if isinstance(tile_rows, bool) or int(tile_rows) <= 0:
+        raise ValueError("tile_rows must be a positive integer")
+
+    m = x.reshape(-1, cols).to(torch.float32).contiguous()
+    raw_matrix = np.asarray(ref.tensor.data, dtype=np.uint8).reshape(rows, -1)
+    expected_row_bytes = (cols // 256) * block_bytes
+    if raw_matrix.shape != (rows, expected_row_bytes):
+        raise ValueError(f"packed tensor size mismatch: {ref.name}")
+
+    y = torch.empty((m.shape[0], rows), device=x.device, dtype=torch.float32)
+    nb = cols // 256
+    tile_rows = int(tile_rows)
+
+    for row_start in range(0, rows, tile_rows):
+        row_stop = min(row_start + tile_rows, rows)
+        raw_tile_np = raw_matrix[row_start:row_stop]
+        if not raw_tile_np.flags.c_contiguous:
+            raw_tile_np = np.ascontiguousarray(raw_tile_np)
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message="The given NumPy array is not writable.*",
+                category=UserWarning,
+            )
+            raw_tile = torch.from_numpy(raw_tile_np.reshape(-1))
+        raw_tile = raw_tile.to(device=x.device)
+        tile_n = row_stop - row_start
+
+        if qname == "Q4_K":
+            _q4k_linear[
+                (triton.cdiv(m.shape[0], 4), tile_n)
+            ](
+                raw_tile, m, y, nb, cols, tile_n, rows, row_start,
+                m.shape[0], num_warps=4,
+            )
+        else:
+            _q6k_linear[
+                (tile_n, triton.cdiv(m.shape[0], 4))
+            ](
+                raw_tile, m, y, nb, cols, tile_n, rows, row_start,
+                m.shape[0], num_warps=4,
+            )
+        del raw_tile, raw_tile_np
+
+    return y.reshape(*x.shape[:-1], rows).to(x.dtype)
