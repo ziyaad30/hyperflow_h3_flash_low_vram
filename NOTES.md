@@ -1342,3 +1342,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Stage 104 removes that duplicate host copy by creating the CPU tensor as a view of the mapped payload and transferring it directly to CUDA, then releasing the temporary NumPy reference. The mapped source is read-only and is not mutated.
 - This is a targeted memory reduction, not yet a measured RAM fix. No additional profiling-only stage is being added. Validate it during the next meaningful model/runtime execution rather than running another isolated 47-block diagnostic.
 - Full FL2VA generation remains the objective; this change does not claim end-to-end readiness.
+
+
+## Stage 105 — standalone two-time sampling schedule
+
+- Added `engine/schedule.py`, a standalone port of the upstream HyperFlow H3 schedule primitives: canonical 4/6/8-step sigma grids, video/audio rational sigma shifts (12/3), and packed-row (t,r) pair construction with conditioning-row pinning.
+- No Diffusers or HyperFlow runtime imports were introduced.
+- The schedule API rejects zero/negative steps. Canonical grids remain the upstream-supported 4/6/8 choices; arbitrary custom sigma sequences can be passed to `shift_sigmas` and are not silently fabricated.
+- This implements the sampler's time-plan layer only. It is not yet wired to a real timestep embedder, packed latent transformer input, Euler update, or VAE decode. No generation success is claimed.
