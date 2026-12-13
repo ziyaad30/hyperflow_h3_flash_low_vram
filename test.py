@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 
 from engine.pipeline import generate_h3_fl2va_to_file
 from management import settings
@@ -26,7 +27,10 @@ TRIM_BLOCK_INTERVAL = 7
 # schedule makes a deliberate one-interval smoke test without inventing
 # a canonical one-step preset.
 SMOKE_SIGMAS = (1.0, 0.0)
-OUTPUT = settings.OUTPUT_ROOT / "smoke_22frames_1step.mp4"
+# Keep test renders with this test project, not the model installation.
+# Change this path to choose another destination.
+OUTPUT_DIR = Path(__file__).resolve().parent / "videos"
+OUTPUT = OUTPUT_DIR / "smoke_22frames_1step.mp4"
 
 
 def report(event: str, **values) -> None:
@@ -38,7 +42,7 @@ def main() -> int:
         raise ValueError("TRIM_BLOCK_INTERVAL must be a positive integer")
     # The pipeline reads this setting when it creates the streaming runner.
     settings.WORKING_SET_TRIM_BLOCK_INTERVAL = TRIM_BLOCK_INTERVAL
-    report("config", trim_block_interval=TRIM_BLOCK_INTERVAL)
+    report("config", trim_block_interval=TRIM_BLOCK_INTERVAL, output_dir=str(OUTPUT_DIR))
 
     started = time.perf_counter()
 
