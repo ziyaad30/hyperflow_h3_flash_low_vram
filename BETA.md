@@ -791,3 +791,11 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Stage 95 passed for all six real block-10 projections through Triton: five Q4_K factor projections and one Q6_K factor projection. Max absolute error stayed below 1.91e-5; peak VRAM 65.82 MiB.
 - Stage 96 reruns the complete real-weight block-10 forward with the Triton backend now active. Awaiting result.
 - The full 47-block stack and complete FL2VA generation remain outstanding.
+
+## Stage 96 PASS / Stage 97 full checkpoint inventory
+
+- Stage 96 passed: complete real-weight block-10 forward through Triton, six tokens, output [6,5376] finite, 0.314 s, 22.52 MiB peak VRAM.
+- Stage 95 separately confirmed all six real block-10 projections against reference dequantization (maximum absolute error below 1.91e-5).
+- Stage 97 inventories dispatch layouts for all 47 GGUF blocks and verifies contiguous checkpoint indices. Awaiting local execution.
+- Do not equate compressed GGUF indices 0–46 with the original 50-layer logical stack until dropped-layer mapping is confirmed.
+- Full-stack execution and end-to-end FL2VA remain outstanding.
