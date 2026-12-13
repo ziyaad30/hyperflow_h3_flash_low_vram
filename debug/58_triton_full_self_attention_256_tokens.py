@@ -21,7 +21,7 @@ def attention(Q, K, V, O, T: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BK:
     q = tl.load(Q + (qrow * H + head) * D + ds, ds < D, 0).to(tl.float32)
     base = head * D
     kp = K + base + ks[:, None] * (H * D) + ds[None, :]
-    vp = V + base + ks[:, None] * D + ds[None, :]
+    vp = V + base + ks[:, None] * (H * D) + ds[None, :]
     mask = (ks[:, None] < T) & (ds[None, :] < D)
     k = tl.load(kp, mask, 0).to(tl.float32)
     v = tl.load(vp, mask, 0).to(tl.float32)
@@ -30,7 +30,7 @@ def attention(Q, K, V, O, T: tl.constexpr, H: tl.constexpr, D: tl.constexpr, BK:
     probs = tl.exp(scores - tl.max(scores, axis=0))
     probs = probs / tl.sum(probs, axis=0)
     out = tl.sum(v * probs[:, None], axis=0)
-    tl.store(O + (qrow * HEADS + head) * D + ds, out, ds < D)
+    tl.store(O + (qrow * H + head) * D + ds, out, ds < D)
 
 def main():
     try:
@@ -52,7 +52,7 @@ def main():
         for _ in range(REPEATS):
             a = torch.cuda.Event(enable_timing=True); b = torch.cuda.Event(enable_timing=True)
             a.record()
-            attention[grid](qh, kh, vh, out, TOKENS, HEAD_DIM, bk, bd, num_warps=8)
+            attention[grid](qh, kh, vh, out, TOKENS, HEADS, HEAD_DIM, bk, bd, num_warps=8)
             b.record(); b.synchronize()
             timings.append(a.elapsed_time(b) / 1000.0)
         diff = (out - ref).abs()
