@@ -909,3 +909,10 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 - Added `engine/sampler.py`: separate video/audio Euler updates with velocity and blend arithmetic, optional stochastic re-noising, and preservation of conditioning/reference rows.
 - Video and audio schedules are passed independently; no shared-sigma assumption is made.
 - Still outstanding: exact GGUF binding for model I/O/refiner weights, retained block-index mapping, VAE components, and orchestration into a runnable FL2VA pipeline.
+
+
+## Stage 111 — H3 latent packing and rotary layout added
+
+- Added `engine/layout.py`: video patchification and upstream-compatible packed row ordering/position coordinates for text, optional keyframe video conditions, channel-major audio and generated video.
+- Rotary positions use float64 construction and preserve the reference temporal/spatial coordinate formulas before later casting for RoPE.
+- FL2VA structural layout is now represented in standalone code. Remaining work is model tensor binding, actual text/VAE conditioning, logical transformer stack mapping, and runnable loop integration.
