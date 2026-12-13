@@ -50,12 +50,6 @@ def main() -> int:
     def on_step(step: int, total: int) -> None:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
 
-    def on_transformer_block_start(step: int, stored: int, logical: int) -> None:
-        total_blocks = STEPS * 47
-        block_number = (step - 1) * 47 + stored + 1
-        report("block_start", progress=f"{block_number}/{total_blocks}", step=step,
-               block=stored + 1, elapsed_s=round(time.perf_counter() - started, 1))
-
     def on_transformer_block(step: int, stored: int, logical: int) -> None:
         # One continuous counter across every step and every stored block.
         total_blocks = STEPS * 47
@@ -89,7 +83,6 @@ def main() -> int:
             on_stage=on_stage,
             on_denoise_step=on_step,
             on_transformer_block=on_transformer_block,
-            on_transformer_block_start=on_transformer_block_start,
             on_mux_frame=on_mux_frame,
         )
         report(
