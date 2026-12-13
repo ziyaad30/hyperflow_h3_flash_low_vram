@@ -836,3 +836,18 @@ These rules are instructions to the assistant working on this repository. They a
 
 - Added `debug/55_inspect_rope_metadata_and_values.py`. Emits all GGUF metadata key names, relevant attention/RoPE metadata with field types and raw contents/parts, exact `rope.inv_freq` values, and fused/factorised attention block counts. CPU-only.
 - Do not implement rotary embedding based only on the 16-element frequency tensor; establish frequency values, convention, and source implementation first.
+
+
+## Stage 55 — exact RoPE frequencies and metadata audit: PASS
+
+- GGUF contains only three global metadata keys (`GGUF.kv_count`, `GGUF.tensor_count`, `GGUF.version`); model config metadata is not embedded in this GGUF.
+- `rope.inv_freq` contains 16 values matching `10000^(-i/16)`, i=0..15. This is consistent with `rope_freq_dim=16`, `rope_theta=10000`.
+- Upstream HyperFlow-H3 transformer implementation confirms defaults `num_attention_heads=56`, `attention_head_dim=128`, `rope_freq_dim=16`, `rope_theta=10000`. It also confirms the factorised/fused projection variants are supported by the same attention path.
+- Upstream Diffusers MiniMax-H3 implementation confirms full self-attention over one packed sequence; Q/K RMSNorm per head; 3-axis (t,h,w) RoPE; axis frequencies concatenated in t,h,w order, then duplicated; split-half rotation; only the leading `2 * 3 * 16 = 96` channels rotate, while the final 32 head channels pass through unchanged. RoPE is applied to Q and K after Q/K RMSNorm, not V.
+- Projection geometry is 56*128=7168. Q/K norm vectors of length 128 are per-head RMSNorm weights. This now confirms 56 heads x 128 dimensions, not merely a hypothesis.
+- Upstream references inspected: `Video-Rebirth/hyperflow-h3-flash/src/hyperflow_h3_flash/transformer.py` and `huggingface/diffusers/src/diffusers/models/transformers/transformer_minimax_h3.py`. These are architecture references only; no runtime dependency is added.
+
+## Stage 56 — Triton partial 3-axis RoPE parity at 4096 tokens: AWAITING TEST
+
+- Added `debug/56_triton_minimax_h3_partial_rope_4096_tokens.py` to compare a standalone Triton kernel against a PyTorch reference on CUDA/GTX 1650.
+- Tests 56 heads x 128 dimensions, 96 rotary dimensions, 32 pass-through dimensions, t/h/w axis order, split-half rotation, and exact tail preservation. Uses synthetic positions and float32 inputs to isolate kernel correctness before integrating model projection dtypes or attention.
