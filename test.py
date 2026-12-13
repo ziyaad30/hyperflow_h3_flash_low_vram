@@ -39,6 +39,17 @@ def main() -> int:
     def on_step(step: int, total: int) -> None:
         report("denoise", step=step, total=total, elapsed_s=round(time.perf_counter() - started, 1))
 
+    def on_transformer_block(step: int, stored: int, logical: int) -> None:
+        # Keep output compact while making long denoising blocks observable.
+        if stored == 0 or (stored + 1) % 4 == 0 or stored == 46:
+            report(
+                "block",
+                step=step,
+                stored=stored,
+                logical=logical,
+                elapsed_s=round(time.perf_counter() - started, 1),
+            )
+
     def on_mux_frame(frame: int, total: int) -> None:
         if frame == total or frame % 5 == 0:
             report("mux", frame=frame, total=total)
@@ -55,6 +66,7 @@ def main() -> int:
             seed=SEED,
             on_stage=on_stage,
             on_denoise_step=on_step,
+            on_transformer_block=on_transformer_block,
             on_mux_frame=on_mux_frame,
         )
         report(
