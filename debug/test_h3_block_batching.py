@@ -16,17 +16,17 @@ from management import settings
 
 
 _SUMMARY = {"status": "RUNNING", "device": None, "tests": [],
-            "peak_allocated_mib": 0.0, "peak_reserved_mib": 0.0,
+            "peak_dedicated_used_mib": 0.0, "peak_torch_allocated_mib": 0.0,
             "minimum_free_mib": None}
 
 
 def emit(event: str, **values) -> None:
     memory = values.get("memory") or values.get("final_memory")
     if memory:
-        _SUMMARY["peak_allocated_mib"] = max(
-            _SUMMARY["peak_allocated_mib"], memory.get("allocated_mib", 0.0))
-        _SUMMARY["peak_reserved_mib"] = max(
-            _SUMMARY["peak_reserved_mib"], memory.get("reserved_mib", 0.0))
+        _SUMMARY["peak_dedicated_used_mib"] = max(
+            _SUMMARY["peak_dedicated_used_mib"], memory.get("dedicated_used_mib", 0.0))
+        _SUMMARY["peak_torch_allocated_mib"] = max(
+            _SUMMARY["peak_torch_allocated_mib"], memory.get("torch_allocated_mib", 0.0))
         free = memory.get("free_mib")
         if free is not None:
             current = _SUMMARY["minimum_free_mib"]
@@ -46,8 +46,8 @@ def emit(event: str, **values) -> None:
 def cuda_memory() -> dict:
     free, total = torch.cuda.mem_get_info()
     return {
-        "allocated_mib": round(torch.cuda.memory_allocated() / 1048576, 1),
-        "reserved_mib": round(torch.cuda.memory_reserved() / 1048576, 1),
+        "dedicated_used_mib": round((total - free) / 1048576, 1),
+        "torch_allocated_mib": round(torch.cuda.memory_allocated() / 1048576, 1),
         "free_mib": round(free / 1048576, 1),
         "total_mib": round(total / 1048576, 1),
     }
@@ -58,8 +58,8 @@ def show_progress(stage: str, completed: int, started: float) -> None:
     elapsed = time.perf_counter() - started
     print(
         f"\r{stage:<5} [{completed:02d}/47] {completed / 47:5.1%} "
-        f"| {elapsed:7.1f}s | VRAM {memory['allocated_mib']:.0f}/"
-        f"{memory['total_mib']:.0f} MiB",
+        f"| {elapsed:7.1f}s | Dedicated VRAM "
+        f"{memory['dedicated_used_mib']:.0f}/{memory['total_mib']:.0f} MiB",
         end="",
         flush=True,
     )
@@ -224,8 +224,8 @@ def run(args) -> None:
     _SUMMARY["status"] = "PASS" if statuses and all(x == "PASS" for x in statuses) else (
         "OOM" if "OOM" in statuses else "INCOMPLETE")
     _SUMMARY["memory"] = {
-        "peak_allocated_mib": round(_SUMMARY["peak_allocated_mib"], 1),
-        "peak_reserved_mib": round(_SUMMARY["peak_reserved_mib"], 1),
+        "peak_dedicated_used_mib": round(_SUMMARY["peak_dedicated_used_mib"], 1),
+        "peak_torch_allocated_mib": round(_SUMMARY["peak_torch_allocated_mib"], 1),
         "minimum_free_mib": round(_SUMMARY["minimum_free_mib"], 1)
             if _SUMMARY["minimum_free_mib"] is not None else None,
     }
