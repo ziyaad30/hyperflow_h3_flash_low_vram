@@ -1390,3 +1390,11 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Video and audio receive independent sigma pairs, timesteps and random generators. Only generated rows are updated; leading video conditioning and audio reference rows remain unchanged.
 - Update arithmetic follows the upstream MiniMax-H3 scheduler semantics, including float32 computation for fp16/bf16 samples. The update form and stochastic mode are explicit rather than guessed from an uninspected scheduler config.
 - The sampler is not yet wired into a full model execution loop or VAE decode.
+
+
+## Stage 111 — video patchification and packed rotary geometry
+
+- Added `engine/layout.py` with H3 video latent patchification and the official packed layout order: text, optional keyframe-condition rows, channel-major target audio, then target video.
+- Ports the released rotary coordinate construction: float64 spatial grids normalized by latent area, 32-unit spatial scale, nonuniform temporal latent spacing (5/3 × 1,4,4,4,4), text-length time offset, and channel-major audio time/width placement.
+- Emits exact packed modality indices/tags and conditioning video row count. T2VA/FL2VA audio conditioning rows remain zero, matching the upstream layout builder.
+- This establishes structural input geometry; it does not yet bind the model's VAE latents, text encoder output, or top-level GGUF weights.
