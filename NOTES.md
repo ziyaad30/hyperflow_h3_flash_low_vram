@@ -903,3 +903,9 @@ These rules are instructions to the assistant working on this repository. They a
 
 - GTX 1650 / SM75, 4,096 tokens, 56 heads x 128 dimensions, K/V tile 64. Online-softmax attention matched PyTorch SDPA: max absolute error `5.96046e-7`, RMSE `3.22498e-8`; median kernel time `3.846 s`.
 - Accuracy remains stable at 4x the Stage 60 sequence length. The next validation doubles the sequence to 8,192 tokens before attempting the full packed-sequence scale.
+
+
+### Stage 62 — tiled online-softmax attention at 8,192 tokens: PASS
+
+- GTX 1650 / SM75, 8,192 tokens, 56 heads x 128 dimensions, K/V tile 64. Online-softmax attention matched PyTorch SDPA: max absolute error `5.51343e-7`, RMSE `3.13881e-8`; median kernel time `18.322 s`.
+- Accuracy remains stable. Runtime is about 4.77x Stage 61 for 2x tokens, consistent with the quadratic sequence-length cost of full attention. Next test 16,384 tokens, matching the largest sequence already used in the Q/K/V projection tests.
