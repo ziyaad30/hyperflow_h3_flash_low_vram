@@ -4,14 +4,13 @@ import argparse
 import gc
 import json
 import time
-from pathlib import Path
 
 import torch
 import torch.nn.functional as F
 from gguf import GGUFReader
 
 from engine.transformer_block import BlockInputs, BlockWeights, MiniMaxH3HyperFlowBlock
-from runtime.h3_block_loader import H3BlockDispatch, LinearSpec, TensorRef, _decode
+from runtime.h3_block_loader import H3BlockDispatch, LinearSpec, _decode
 from runtime.h3_transformer_runtime import _apply_3axis_rope, _aux_tensor, build_3axis_rope
 from management import settings
 
@@ -147,6 +146,7 @@ def run(args) -> None:
             stop = min(start + batch_size, block_count)
             batch_number += 1
             loaded = []
+            block = resident = None
             batch_started = time.perf_counter()
             try:
                 for index in range(start, stop):
@@ -182,7 +182,7 @@ def run(args) -> None:
                      memory=cuda_memory())
                 break
             finally:
-                del loaded
+                del loaded, block, resident
                 gc.collect()
                 torch.cuda.empty_cache()
                 torch.cuda.synchronize()
