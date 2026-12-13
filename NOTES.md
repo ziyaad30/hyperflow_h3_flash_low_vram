@@ -1280,3 +1280,9 @@ Complete the actual standalone MiniMax-H3 HyperFlow FL2VA system: full 47-block 
 - Stage 98 passed complete real-weight Triton forwards across the three remaining layout families: block 0 fused/dense/dense/dense (135.22 MiB peak), block 2 factorized/factorized/factorized/dense (75.37 MiB), and block 46 fused/dense/dense/factorized (135.22 MiB). All outputs were finite [6,5376]; total elapsed 3.063 s.
 - Combined with Stage 96 block 10, every checkpoint projection layout family now has at least one complete real-weight forward validation.
 - Added Stage 99 `debug/99_stream_all_gguf_blocks.py`: applies all 47 checkpoint blocks sequentially to the same six-token hidden state, constructing and releasing each CUDA block runtime before loading the next. It reports total time, peak allocated VRAM and final finite output. This is a compressed-checkpoint sequential execution test; it does not claim the original 50-layer logical mapping or real multimodal end-to-end inputs. Awaiting execution.
+
+## Stage 99 PASS and Stage 100
+
+- Stage 99 passed sequential execution through all 47 actual GGUF checkpoint blocks in index order 0–46. Final hidden output was finite with shape [6,5376]; elapsed 22.281 s; peak CUDA allocation 135.22 MiB.
+- This validates a complete 47-block sequential checkpoint pass with one block runtime resident at a time. It remains a six-token synthetic hidden-state test, not full model inference or proof of the upstream 50-layer logical mapping.
+- Stage 100 will inspect and encode the original logical-layer-to-checkpoint-block mapping, including any omitted identity layers, before constructing the model-level stack. Do not assume compressed indices 0–46 are identical to logical indices 0–46.
