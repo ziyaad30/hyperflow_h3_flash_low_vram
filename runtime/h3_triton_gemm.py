@@ -69,7 +69,12 @@ def triton_linear(x:torch.Tensor, ref, rows:int, cols:int)->torch.Tensor:
     raw_np=np.ascontiguousarray(np.asarray(ref.tensor.data,dtype=np.uint8).reshape(rows,-1))
     expected=rows*(cols//256)*block_bytes
     if raw_np.nbytes!=expected: raise ValueError(f"packed tensor size mismatch: {ref.name}")
-    # GGUF payloads are memory-mapped. Share the read-only NumPy view and\n    # transfer it directly to CUDA; do not create a second full-size host copy.\n    # The Triton kernel only reads RAW, so the mapped source is never mutated.\n    raw=torch.from_numpy(raw_np.reshape(-1)).to(device=x.device)\n    del raw_np\n    y=torch.empty((m.shape[0],rows),device=x.device,dtype=torch.float32)
+    # GGUF payloads are memory-mapped. Share the read-only NumPy view and
+    # transfer it directly to CUDA; do not create a second full-size host copy.
+    # The Triton kernel only reads RAW, so the mapped source is never mutated.
+    raw=torch.from_numpy(raw_np.reshape(-1)).to(device=x.device)
+    del raw_np
+    y=torch.empty((m.shape[0],rows),device=x.device,dtype=torch.float32)
     nb=cols//256
     if qname=="Q4_K":
         _q4k_linear[(triton.cdiv(m.shape[0],4),rows)](raw,m,y,nb,cols,rows,m.shape[0],num_warps=4)
