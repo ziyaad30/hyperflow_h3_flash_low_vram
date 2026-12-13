@@ -135,7 +135,9 @@ def generate_h3_fl2va(
         tile_size=settings.VIDEO_TILE_SIZE,
         tile_overlap_min=settings.VIDEO_TILE_OVERLAP,
     )
-    video = video_decoder.decode(denoised.video_latents, on_layer=on_video_layer)
+    video = video_decoder.decode(
+        denoised.video_latents, on_layer=on_video_layer, should_abort=should_abort
+    )
     if video.shape[2] != geometry.aligned_frames:
         raise RuntimeError(
             f"video VAE decoded {video.shape[2]} frames; expected {geometry.aligned_frames}"
