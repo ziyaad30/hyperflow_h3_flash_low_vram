@@ -938,3 +938,12 @@ These rules are instructions to the assistant working on this repository. They a
 ### Stage 67 — query-tiled reduction attention at 512 tokens: AWAITING TEST
 
 - Added `debug/67_triton_query_tiled_reduction_attention_512_tokens.py`. Retains the Stage 66 kernel and 4x16 tiles; only sequence length changes to 512. Three timed repeats, compact JSON, PyTorch SDPA reference.
+
+
+### Stage 67 — query-tiled reduction attention at 512 tokens: PASS
+
+- GTX 1650 / SM75, 512 tokens, query tile 4 and key tile 16: max error `7.74860e-7`, RMSE `4.39499e-8`, median `70.988 ms`. Matches PyTorch SDPA. The conservative explicit-FP32-reduction configuration remains stable; only sequence length increased from Stage 66.
+
+### Stage 68 — query-tiled reduction attention at 1,024 tokens: AWAITING TEST
+
+- Added `debug/68_triton_query_tiled_reduction_attention_1024_tokens.py`. Exact Stage 67 kernel and 4x16 tiles; only sequence length changes to 1,024. Three timed repeats, compact JSON.
