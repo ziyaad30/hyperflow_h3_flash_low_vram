@@ -16,6 +16,7 @@ from engine.transformer_block import (
     BlockInputs, BlockWeights, MiniMaxH3HyperFlowBlock,
 )
 from runtime.h3_block_loader import H3BlockDispatch, apply_linear
+from runtime.h3_triton_attention import triton_attention
 
 
 def _aux_tensor(ref: Any, shape: tuple[int, ...], device: torch.device) -> torch.Tensor:
@@ -66,7 +67,7 @@ class H3BlockRuntime:
     """One real checkpoint block connected to the standalone block forward."""
 
     def __init__(self, tensors: dict[str, Any], block_index: int,
-                 device: str | torch.device = "cuda"):
+                 device: str | torch.device = "cuda", attention_backend: str = "sdpa"):
         self.device = torch.device(device)
         self.dispatch = H3BlockDispatch(tensors, block_index)
         shared = self.dispatch.shared
@@ -91,17 +92,23 @@ class H3BlockRuntime:
                 return apply_linear(x, self.dispatch.fc2)
             raise KeyError(f"unknown H3 projection: {name}")
 
+        if attention_backend not in ("sdpa", "triton"):
+            raise ValueError("attention_backend must be 'sdpa' or 'triton'")
+
         def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-            q = q.permute(1, 0, 2).unsqueeze(0)
-            k = k.permute(1, 0, 2).unsqueeze(0)
-            v = v.permute(1, 0, 2).unsqueeze(0)
-            out = F.scaled_dot_product_attention(q, k, v, dropout_p=0.0, is_causal=False)
+            if attention_backend == "triton" and q.is_cuda:
+                return triton_attention(q, k, v)
+            qh = q.permute(1, 0, 2).unsqueeze(0)
+            kh = k.permute(1, 0, 2).unsqueeze(0)
+            vh = v.permute(1, 0, 2).unsqueeze(0)
+            out = F.scaled_dot_product_attention(qh, kh, vh, dropout_p=0.0, is_causal=False)
             return out.squeeze(0).permute(1, 0, 2)
 
         def rope(q: torch.Tensor, k: torch.Tensor,
                  cos: torch.Tensor, sin: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
             return _apply_3axis_rope(q, cos, sin), _apply_3axis_rope(k, cos, sin)
 
+        self.attention_backend = attention_backend
         self.block = MiniMaxH3HyperFlowBlock(
             self.weights, project, attention, rope, heads=56, head_dim=128
         )
