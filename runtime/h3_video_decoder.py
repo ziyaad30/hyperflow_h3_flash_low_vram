@@ -129,7 +129,7 @@ class H3LightVAELiteVideoDecoder:
         device: str | torch.device = "cuda",
         tile_size: int = 256,
         tile_overlap_min: int = 64,
-        decode_dtype: torch.dtype = torch.bfloat16,
+        decode_dtype: torch.dtype = torch.float16,
     ):
         self.path = str(checkpoint_path)
         self.device = torch.device(device)
