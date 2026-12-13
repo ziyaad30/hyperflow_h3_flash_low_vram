@@ -826,4 +826,13 @@ Added `runtime/h3_block_loader.py` for checkpoint-driven fused/factorized/dense 
 ## Stage 100 — integrate validated Triton attention
 
 - The runtime still uses PyTorch SDPA although the standalone Triton online-softmax kernel has passed tests through 16384 tokens (BQ4/BK16). Integrate that kernel as the CUDA path with SDPA retained as reference/fallback, then test parity on a real GGUF block.
-- Mapping warning: upstream config specifies 50 logical layers with dropped block 9, but this GGUF contains 47 stored blocks. The conversion's remaining index mapping must be established; do not assume stored index equals logical index.
+- Mapping warning: upstream source declares 50 layers and a configurable `dropped_blocks` list; the exact model config/list is not established by the public source code. The GGUF reader preserves tensor names, but contiguous indices 0–46 alone do not prove original logical mapping.
+
+
+## Stage 100 — Triton attention runtime integration
+
+- Added reusable `runtime/h3_triton_attention.py` with the previously validated SM75 BQ4/BK16 online-softmax kernel.
+- Added selectable `attention_backend="sdpa"|"triton"` to `H3BlockRuntime`; SDPA remains default pending parity.
+- Added `debug/100_real_gguf_triton_attention_parity.py` for full real block-10 output parity at 256 tokens, including max error, RMSE and VRAM.
+- Upstream source confirms a 50-layer base configuration and configurable `dropped_blocks`, but does not establish the checkpoint's actual dropped list. The GGUF import path preserves tensor names. Exact logical mapping remains unverified pending the shipped config and conversion provenance.
+- Awaiting Stage 100 local execution; no Triton runtime parity or end-to-end FL2VA pass is claimed.
