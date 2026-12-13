@@ -17,7 +17,7 @@ def main():
         dtype = torch.float32
         tokens, hidden, heads, dim = 8, 5376, 56, 128
         def w(*s): return torch.randn(*s, device=device, dtype=dtype) * 0.01
-        weights = BlockWeights(w(hidden,18*hidden),w(18*hidden),w(hidden),w(hidden),w(dim),w(dim))
+        weights = BlockWeights(w(18*hidden,16),w(18*hidden),w(hidden),w(hidden),w(dim),w(dim))
         mats = {
             "qkv": w(hidden,3*heads*dim), "attn.out_proj": w(heads*dim,hidden),
             "mlp.fc1": w(hidden,28672), "mlp.fc2": w(14336,hidden),
@@ -28,7 +28,7 @@ def main():
             probs = scores.softmax(-1)
             return torch.einsum("hts,shd->thd",probs,v)
         def rope(q,k): return q,k
-        et, er = w(tokens,hidden), w(tokens,hidden)
+        et, er = w(tokens,16), w(tokens,16)
         temb = hyperflow_two_time_embedding(et,er,0.25)
         block = MiniMaxH3HyperFlowBlock(weights,project,attention,rope)
         x = w(tokens,hidden)
