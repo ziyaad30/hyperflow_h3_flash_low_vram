@@ -4,6 +4,7 @@ Run this file from the IDE. The generation engine remains unchanged.
 """
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 import uuid
@@ -184,18 +185,22 @@ def api_generate():
         prompt = request.form.get("prompt", "").strip()
         if not prompt:
             raise ValueError("Enter a prompt before generating.")
-        frames = int(request.form.get("frames", "39"))
+        frames = int(request.form.get("frames", "42"))
         width = int(request.form.get("width", "512"))
         height = int(request.form.get("height", "288"))
         steps = int(request.form.get("steps", "1"))
-        seed = int(request.form.get("seed", "1234"))
+        seed = int(request.form.get("seed", "-1"))
         trim = int(request.form.get("trim_interval", "7"))
-        if frames < 1 or frames > 485:
-            raise ValueError("Frame count must be between 1 and 485.")
+        if frames < 7 or frames > 483 or frames % 7:
+            raise ValueError("Frame count must be a multiple of 7, from 7 to 483.")
         if width < 32 or height < 32 or width > 1280 or height > 1280 or width % 32 or height % 32:
             raise ValueError("Width and height must be multiples of 32, from 32 to 1280.")
         if steps not in (1, 4, 6, 8):
             raise ValueError("Choose 1 diagnostic step or an official 4, 6 or 8-step schedule.")
+        if seed < -1:
+            raise ValueError("Seed must be -1 (random) or a non-negative integer.")
+        if seed == -1:
+            seed = secrets.randbelow(2**31)
         if trim < 1:
             raise ValueError("Working-set trim interval must be positive.")
         video_decoder = request.form.get("video_decoder", "hyperflow")
@@ -276,7 +281,6 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 .activity{padding:20px 22px}.statusline{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.status{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#777}.dot.running{background:var(--lime);box-shadow:0 0 12px #c6ed7690;animation:pulse 1.5s infinite}.dot.complete{background:#8bd59b}.dot.failed,.dot.cancelled{background:var(--red)}
 @keyframes pulse{50%{opacity:.35}}.stage{font-size:11px;color:var(--muted)}.progressbar{height:7px;background:#30352c;border-radius:10px;overflow:hidden;margin:10px 0 8px}.progressfill{height:100%;width:0;background:linear-gradient(90deg,#91b94e,var(--lime));border-radius:10px;transition:width .3s}
 .progressmeta{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}.message{margin-top:16px;background:#121510;border:1px solid #2c3228;border-radius:9px;padding:12px;color:#c7ccbf;font-size:11px;min-height:43px}
-.resultmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.metric{background:#121510;border:1px solid #2c3228;border-radius:8px;padding:10px}.metric span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.1em}.metric b{display:block;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
 .foot{color:#72796d;font-size:10px;text-align:center;margin-top:25px}.pill{border:1px solid #41483a;border-radius:30px;padding:5px 9px;color:var(--muted);font-size:10px}
 @media(max-width:980px){.layout{grid-template-columns:1fr}.shell{padding:20px 16px 35px}.topmeta{display:none}}@media(max-width:520px){.grid2,.grid3{grid-template-columns:1fr 1fr}.panelbody,.activity{padding:17px}.panelhead{padding:17px}}
 </style>
@@ -286,11 +290,16 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="layout">
 <section class="panel"><div class="panelhead"><div><div class="eyebrow">01 / Compose</div><h2>Generation settings</h2></div><span class="pill">VIDEO + AUDIO</span></div>
 <div class="panelbody"><form id="form" enctype="multipart/form-data">
-<div class="sectionlabel">Prompt</div>
+<div class="sectionlabel">Optional image conditioning</div>
+<div class="grid2">
+<div class="field"><label for="first_image">First frame <span class="hint">Image-to-video</span></label><input id="first_image" name="first_image" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<div class="field"><label for="last_image">Last frame <span class="hint">End-frame anchor</span></label><input id="last_image" name="last_image" type="file" accept="image/png,image/jpeg,image/webp"></div>
+</div>
+<div style="height:10px"></div><div class="sectionlabel">Prompt</div>
 <div class="field"><label for="prompt">Describe your scene <span class="hint">Required</span></label><textarea id="prompt" name="prompt" required placeholder="Describe the scene...">A woman with blonde hair looks at the camera.</textarea></div>
 <div class="sectionlabel">Output geometry</div>
 <div class="grid3">
-<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="1" max="485" value="39"></div>
+<div class="field"><label for="frames">Frames</label><input id="frames" name="frames" type="number" min="7" max="483" step="7" value="42"></div>
 <div class="field"><label for="width">Width</label><input id="width" name="width" type="number" min="32" max="1280" step="32" value="512"></div>
 <div class="field"><label for="height">Height</label><input id="height" name="height" type="number" min="32" max="1280" step="32" value="288"></div>
 </div>
@@ -298,18 +307,13 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="sectionlabel">Sampling</div>
 <div class="grid2">
 <div class="field"><label for="steps">Inference steps</label><select id="steps" name="steps"><option value="1" selected>1 · Diagnostic</option><option value="4">4 · Quick preview</option><option value="6">6 · Balanced</option><option value="8">8 · More refinement</option></select></div>
-<div class="field"><label for="seed">Seed</label><input id="seed" name="seed" type="number" value="1234"></div>
+<div class="field"><label for="seed">Seed <span class="hint">−1 = random</span></label><input id="seed" name="seed" type="number" min="-1" step="1" value="-1"></div>
 <div class="field"><label for="attention">Attention backend</label><select id="attention" name="attention"><option value="sdpa" selected>PyTorch SDPA</option></select></div>
 <div class="field"><label for="update_form">Update mode</label><select id="update_form" name="update_form"><option value="blend" selected>Blend · default</option><option value="velocity">Velocity</option></select></div>
 </div>
 <div class="field"><label for="trim_interval">Working-set trim interval <span class="hint">Completed blocks</span></label><input id="trim_interval" name="trim_interval" type="number" min="1" max="47" value="7"></div>
 <div class="field"><label for="video_decoder">Video decoder</label><select id="video_decoder" name="video_decoder"><option value="hyperflow" selected>HyperFlow · current</option><option value="minimax">MiniMax-H3 · native 3-axis RoPE</option></select><div class="hint">Both use the same video VAE checkpoint.</div></div>
 <label class="checkrow"><input type="checkbox" name="stochastic"> Enable stochastic sampling <span class="hint">Blend mode only</span></label>
-<div style="height:22px"></div><div class="sectionlabel">Optional image conditioning</div>
-<div class="grid2">
-<div class="field"><label for="first_image">First frame <span class="hint">Image-to-video</span></label><input id="first_image" name="first_image" type="file" accept="image/png,image/jpeg,image/webp"></div>
-<div class="field"><label for="last_image">Last frame <span class="hint">End-frame anchor</span></label><input id="last_image" name="last_image" type="file" accept="image/png,image/jpeg,image/webp"></div>
-</div>
 <div class="field"><label for="filename">Output filename <span class="hint">Saved in /videos</span></label><input id="filename" name="filename" type="text" placeholder="h3_preview.mp4"></div>
 <div class="actions"><button class="btn primary" id="generate" type="submit">Generate video <span aria-hidden="true">↗</span></button><button class="btn danger" id="cancel" type="button" disabled>Cancel</button></div>
 </form></div></section>
@@ -319,7 +323,6 @@ input[type=file]{padding:8px;font-size:11px;color:var(--muted)}input[type=file]:
 <div class="statusline"><div class="status"><span class="dot" id="dot"></span><span id="status">READY</span></div><span class="stage" id="stage">Waiting for a render</span></div>
 <div class="progressbar"><div class="progressfill" id="fill"></div></div><div class="progressmeta"><span id="progress">0 / 47 transformer blocks</span><span id="percent">0%</span></div>
 <div class="message" id="message">Configure your prompt and settings, then start a generation.</div>
-<div class="resultmeta"><div class="metric"><span>Resolution</span><b id="resolution">—</b></div><div class="metric"><span>Duration</span><b id="duration">—</b></div><div class="metric"><span>Frames</span><b id="framecount">—</b></div></div>
 <div class="actions" style="margin-top:13px"><a class="btn secondary" id="openfile" href="#" target="_blank" style="text-decoration:none;display:none">Open MP4 ↗</a></div>
 </div></section>
 </div><div class="foot">HYPERFLOW H3 · LOCAL INFERENCE · YOUR CHECKPOINTS STAY ON THIS MACHINE</div></main>
@@ -333,12 +336,12 @@ function render(s){
  const active=s.active_block?(' · running '+s.active_block+'/'+(s.total||0)) : '';
  $('progress').textContent=(s.progress||0)+' / '+(s.total||0)+' blocks complete'+active;
  $('generate').disabled=running;$('cancel').disabled=!running;
- if(s.status==='complete'&&s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block';$('resolution').textContent=(s.resolution||[]).join(' × ');$('duration').textContent=(s.duration||0)+' s';$('framecount').textContent=s.frames||'—'}
+ if(s.status==='complete'&&s.output){const url='/videos/'+encodeURIComponent(s.output)+'?v='+Date.now();$('player').src=url;$('player').hidden=false;$('placeholder').hidden=true;$('openfile').href='/videos/'+encodeURIComponent(s.output);$('openfile').style.display='inline-block'}
  if(s.status==='failed'||s.status==='cancelled'){$('openfile').style.display='none'}
  if(s.status==='running')$('openfile').style.display='none';
 }
 async function refresh(){try{const r=await fetch('/api/status');render(await r.json())}catch(e){}}
-$('form').addEventListener('submit',async e=>{e.preventDefault();$('player').hidden=true;$('placeholder').hidden=false;$('openfile').style.display='none';$('resolution').textContent=$('duration').textContent=$('framecount').textContent='—';
+$('form').addEventListener('submit',async e=>{e.preventDefault();$('player').hidden=true;$('placeholder').hidden=false;$('openfile').style.display='none';
  const b=$('generate');b.disabled=true;try{const r=await fetch('/api/generate',{method:'POST',body:new FormData($('form'))});const data=await r.json();if(!r.ok)throw new Error(data.error||'Could not start generation.');await refresh();if(!poll)poll=setInterval(refresh,1000)}catch(err){$('message').textContent=err.message;b.disabled=false}});
 $('cancel').addEventListener('click',async()=>{try{const r=await fetch('/api/cancel',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.error);$('message').textContent='Cancellation requested.'}catch(e){$('message').textContent=e.message}});
 refresh();poll=setInterval(refresh,1000);
